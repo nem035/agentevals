@@ -206,6 +206,15 @@ console.log(summarize(after).all) // { cases, score, low, high, flaky }
 
 The stats are exported too: `luckCheck(onlyA, onlyB)`, `scoreRange(passRates)`, and `splitOf(id, holdout)`.
 
+## Agent skill
+
+The practices behind this library are also an agent skill, [`llm-evals`](https://github.com/nem035/skills/tree/main/skills/llm-evals), so a coding agent can design, audit and interpret evals in any language, and reach for agentevals in JS/TS projects. In Claude Code:
+
+```
+/plugin marketplace add nem035/skills
+/plugin install llm-evals@nem035-skills
+```
+
 ## Examples
 
 [`examples/`](examples) runs offline with a stand-in model:
