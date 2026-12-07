@@ -9,12 +9,15 @@ npx agentevals run
 ```
 
 ```
- date extraction (baseline)
-   Score    80%  give or take 30 points  over 5 cases
+ date extraction
+   Score    60%  give or take 44 points  over 5 cases
    Broken   none
+   Train    50%  give or take 50 points  over 4 cases
+   Test     100%  (one case is too few for a range)  over 1 case
    Failures
+     ✕ two-weeks-from-friday  sameDay  got "unknown", expected "2026-11-06"
      ✕ end-of-next-week  sameDay  got "unknown", expected "2026-10-30"
-   Saved    .agentevals/runs/date-extraction/2026-11-04T01-37-13-777Z--baseline.json
+   Saved    .agentevals/runs/date-extraction/2026-12-07T11-33-26-798Z.json
 ```
 
 It works with any model client. Your task is a plain function, and the judge is a function from prompt to text. No API key is needed to try it.
@@ -48,7 +51,7 @@ Three things, and each one is a plain value you can build however you like:
 
 ## What a run tells you
 
-**A score with its range.** "80%, give or take 30 points over 5 cases" means another set of cases like these could easily land anywhere from 50% to 100%. Add cases to narrow it. Each case counts once, so three trials of one case never weigh like three cases.
+**A score with its range.** "60%, give or take 44 points over 5 cases" means another set of cases like these could easily land anywhere from 16% to 100%. Add cases to narrow it. Each case counts once, so three trials of one case never weigh like three cases.
 
 **Broken trials, kept out of the score.** A trial that timed out, threw, got cut off at the output limit, or whose grader crashed did not measure the model. It is listed by reason and not scored. If more than 5% of trials broke, the run fails, because the score is then partly about your setup. If the model itself produced something wrong (bad JSON, a refusal), throw `fail('reason')` so it counts as a real failure.
 
