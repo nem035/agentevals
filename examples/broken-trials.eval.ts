@@ -1,6 +1,6 @@
 // Broken trials: a ticket router behind a flaky network. A trial that times out or gets cut
 // off never measured the model, so agentevals lists it by reason and leaves it out of the score.
-import { defineEval, grader, textOf } from '@nem035/agentevals'
+import { defineEval, grader, textOf } from 'agentevals.dev'
 import { chance, sdkResult } from './fake-model.js'
 
 type Input = { ticket: string }

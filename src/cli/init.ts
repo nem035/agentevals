@@ -1,5 +1,5 @@
-export const INIT_CONFIG = `import { defineConfig } from '@nem035/agentevals'
-// import { aiSdkJudge } from '@nem035/agentevals'
+export const INIT_CONFIG = `import { defineConfig } from 'agentevals.dev'
+// import { aiSdkJudge } from 'agentevals.dev'
 // import { generateText } from 'ai'
 // import { anthropic } from '@ai-sdk/anthropic'
 
@@ -12,7 +12,7 @@ export default defineConfig({
 })
 `
 
-export const INIT_EVAL = `import { defineEval, grader } from '@nem035/agentevals'
+export const INIT_EVAL = `import { defineEval, grader } from 'agentevals.dev'
 
 // Replace this with a call to your production code, so the eval tests what
 // users actually get: import { extractDate } from '../src/extract'

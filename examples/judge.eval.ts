@@ -1,8 +1,8 @@
 // A model-graded check. The question is one checkable thing, and the judge
 // must quote the reply, so you can see what a verdict was based on.
-import { defineEval, judge, type JudgeModel } from '@nem035/agentevals'
+import { defineEval, judge, type JudgeModel } from 'agentevals.dev'
 // With a real model:
-// import { aiSdkJudge } from '@nem035/agentevals'
+// import { aiSdkJudge } from 'agentevals.dev'
 // import { generateText } from 'ai'
 // import { anthropic } from '@ai-sdk/anthropic'
 // const judgeModel = aiSdkJudge({ generateText, model: anthropic('claude-haiku-4-5') })

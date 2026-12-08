@@ -1,7 +1,7 @@
 // Comparing two prompts on the same cases. `variants` runs both and the CLI
 // compares them case by case with the luck check, so you don't pick a winner
 // from a gap that is only noise.
-import { defineEval, equals } from '@nem035/agentevals'
+import { defineEval, equals } from 'agentevals.dev'
 import { chance } from './fake-model.js'
 
 const reviews = [

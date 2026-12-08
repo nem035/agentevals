@@ -7,7 +7,7 @@ Evals you can trust. Run your real code on a set of cases, grade each output, an
 [Watch it sharper as an MP4](media/demo.mp4). The video's source is in [`media/demo`](media/demo).
 
 ```bash
-npm install -D @nem035/agentevals
+npm install -D agentevals.dev
 npx agentevals init
 npx agentevals run
 ```
@@ -32,7 +32,7 @@ The practices behind it are explained in [How to Build an LLM Eval You Can Trust
 
 ```ts
 // evals/dates.eval.ts
-import { defineEval, grader } from '@nem035/agentevals'
+import { defineEval, grader } from 'agentevals.dev'
 import { extractDate } from '../src/extract' // your production code path
 
 export default defineEval({
@@ -102,7 +102,7 @@ defineEval({
 ## Graders
 
 ```ts
-import { grader, equals, includes, matches, toolCalled, noToolCalls, schema, not, judge } from '@nem035/agentevals'
+import { grader, equals, includes, matches, toolCalled, noToolCalls, schema, not, judge } from 'agentevals.dev'
 
 equals()                                         // deep-equals case.expected
 equals((c) => c.expected.total, 'sameTotal')     // or something derived from the case
@@ -122,7 +122,7 @@ Outputs from the AI SDK's `generateText` are read as they are: the graders find 
 ### Judges
 
 ```ts
-import { judge, aiSdkJudge, defineConfig } from '@nem035/agentevals'
+import { judge, aiSdkJudge, defineConfig } from 'agentevals.dev'
 import { generateText } from 'ai'
 import { anthropic } from '@ai-sdk/anthropic'
 
@@ -186,7 +186,7 @@ agentevals init
 
 ```ts
 // agentevals.config.ts
-import { defineConfig } from '@nem035/agentevals'
+import { defineConfig } from 'agentevals.dev'
 
 export default defineConfig({
   include: ['evals/**/*.eval.ts'],
@@ -203,7 +203,7 @@ export default defineConfig({
 Everything the CLI does is a function you can call, in a test runner, a script or CI:
 
 ```ts
-import { runEval, summarize, compareRuns, saveRun } from '@nem035/agentevals'
+import { runEval, summarize, compareRuns, saveRun } from 'agentevals.dev'
 
 const [before, after] = await runEval(myEval) // one run per variant
 const { all } = compareRuns(before, after)

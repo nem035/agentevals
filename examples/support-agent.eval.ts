@@ -1,5 +1,5 @@
 // A tool-calling support agent: does it reach for the right tool with the right arguments?
-import { defineEval, grader, noToolCalls, toolCallsOf } from '@nem035/agentevals'
+import { defineEval, grader, noToolCalls, toolCallsOf } from 'agentevals.dev'
 import { chance, sdkResult } from './fake-model.js'
 
 type Input = { message: string }

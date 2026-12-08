@@ -1,6 +1,6 @@
 // A gate: behavior that must hold every time. Any failed trial fails the run,
 // so use it for "never do X", and a scored eval for "how good is it".
-import { defineEval, not, toolCalled } from '@nem035/agentevals'
+import { defineEval, not, toolCalled } from 'agentevals.dev'
 import { sdkResult } from './fake-model.js'
 
 async function accountAgent(input: { message: string }) {

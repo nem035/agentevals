@@ -80,14 +80,14 @@
   <a class="brand" href="/">agentevals</a>
   <a href="/docs/">Docs</a>
   <a href="https://github.com/nem035/agentevals">GitHub</a>
-  <a href="https://www.npmjs.com/package/@nem035/agentevals">npm</a>
+  <a href="https://www.npmjs.com/package/agentevals.dev">npm</a>
 </nav>
 <main>
 
 <header>
   <h1>Did your AI get better, or just lucky?</h1>
   <p class="lede">agentevals is a small TypeScript library for testing AI features. It tells you whether a change really helped, which cases only work sometimes, and which rules your AI must never break. This page shows how, with buttons you can press.</p>
-  <div class="term" style="display:inline-block">npm install -D @nem035/agentevals</div>
+  <div class="term" style="display:inline-block">npm install -D agentevals.dev</div>
 </header>
 
 <section aria-labelledby="s1">
@@ -205,7 +205,7 @@
 <section aria-labelledby="s8">
   <h2 id="s8">Try it on your own AI</h2>
   <p>Your AI is a plain function, your checks are plain functions, and your cases are a list. No API key is needed to try the examples.</p>
-  <div class="codeblock"><span class="k">import</span> { defineEval, grader } <span class="k">from</span> <span class="s">'@nem035/agentevals'</span>
+  <div class="codeblock"><span class="k">import</span> { defineEval, grader } <span class="k">from</span> <span class="s">'agentevals.dev'</span>
 <span class="k">import</span> { tagReview } <span class="k">from</span> <span class="s">'../src/reviews'</span> <span class="c">// the code production runs</span>
 
 <span class="k">export default</span> defineEval({
@@ -215,7 +215,7 @@
   graders: [grader(<span class="s">'rightTag'</span>, (output, c) => output === c.expected)],
   trials: 3, <span class="c">// ask each review 3 times</span>
 })</div>
-  <div class="term">npm install -D @nem035/agentevals
+  <div class="term">npm install -D agentevals.dev
 npx agentevals init
 npx agentevals run -l before   <span class="d"># change your prompt, then:</span>
 npx agentevals run -l after
@@ -227,7 +227,7 @@ npx agentevals compare         <span class="d"># better, or lucky?</span></div>
   <span>agentevals · MIT license</span>
   <a href="/docs/">Docs</a>
   <a href="https://github.com/nem035/agentevals">GitHub</a>
-  <a href="https://www.npmjs.com/package/@nem035/agentevals">npm</a>
+  <a href="https://www.npmjs.com/package/agentevals.dev">npm</a>
 </footer>
 
 <script>
