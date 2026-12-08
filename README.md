@@ -226,6 +226,7 @@ The practices behind this library are also an agent skill, [`llm-evals`](https:/
 - `prompts.eval.ts` compares two prompts with `variants`
 - `judge.eval.ts` uses a model-graded check with quotes
 - `safety.eval.ts` is a gate
+- `broken-trials.eval.ts` keeps a timeout and a cut-off reply out of the score
 
 ```bash
 npx agentevals run examples
