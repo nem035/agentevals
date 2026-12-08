@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agentevals: did your AI get better, or just lucky?</title>
+<meta name="description" content="An interactive explanation of agentevals, a TypeScript library that tells you whether a change to your AI really helped or you just got lucky.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<!--
+  agentevals.dev home page. Plain HTML and JS, no build step.
+  Fixed numbers and terminal lines are copied from real runs of the examples:
+  examples/prompts.eval.ts, support-agent, broken-trials, safety, and
+  media/demo/thirty-reviews.eval.ts. The "try it" buttons draw random answers at the
+  same accuracies as the stand-in model in examples/prompts.eval.ts, and use the same luck
+  check as src/stats.ts.
+-->
+<style>
+  :root {
+    --bg: #fbfbf9; --fg: #15171c; --muted: #5b616d; --card: #ffffff; --line: #e4e4df;
+    --ok: #2f6fec; --bad: #e8890c; --same: #9aa0ab; --term: #12141a; --termfg: #d7dbe2;
+    --okText: #1f5ad6; --badText: #9a5500;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --fg: #f1f2f4; --muted: #9aa1ad; --card: #171a20; --line: #2a2e37; --same: #6a7080; --term: #07080a; --okText: #7aa7ff; --badText: #fbbf5a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: Inter, system-ui, sans-serif; font-size: 18px; line-height: 1.6; }
+  main { max-width: 860px; margin: 0 auto; padding: 0 24px 96px; }
+  nav { max-width: 860px; margin: 0 auto; padding: 20px 24px; display: flex; gap: 20px; align-items: center; font-size: 15px; }
+  nav .brand { font-weight: 800; margin-right: auto; color: var(--fg); text-decoration: none; }
+  nav a { color: var(--muted); }
+  a { color: var(--okText); }
+  h1 { font-size: clamp(40px, 7vw, 64px); line-height: 1.08; letter-spacing: -0.03em; margin: 56px 0 20px; font-weight: 800; }
+  h2 { font-size: clamp(28px, 4.5vw, 38px); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 16px; font-weight: 800; }
+  .lede { font-size: 21px; color: var(--muted); margin: 0 0 28px; }
+  section { padding: 72px 0 0; }
+  .part { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  p { margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin: 24px 0; }
+  .why { border-left: 0; padding: 14px 18px; border-radius: 12px; margin: 20px 0; background: color-mix(in srgb, var(--bad) 10%, transparent); }
+  .why.works { background: color-mix(in srgb, var(--ok) 10%, transparent); }
+  .why b { color: var(--badText); } .why.works b { color: var(--okText); }
+  button { font: inherit; font-size: 16px; font-weight: 600; border: 0; border-radius: 10px; padding: 12px 18px; min-height: 44px; cursor: pointer; background: var(--fg); color: var(--bg); }
+  button.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--ok); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--fg); border-radius: 0; padding: 10px 14px; }
+  .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .grid { display: grid; gap: 6px; }
+  .sq { aspect-ratio: 1; border-radius: 6px; background: var(--same); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; }
+  .sq.ok { background: var(--ok); } .sq.bad { background: var(--bad); color: #111; }
+  .sq.broken { background: repeating-linear-gradient(45deg, var(--same) 0 5px, transparent 5px 10px); border: 1px dashed var(--muted); color: var(--fg); }
+  .legend { font-size: 14px; color: var(--muted); margin-top: 10px; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+  .tries { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; margin-top: 14px; }
+  .pill { border-radius: 10px; padding: 8px 14px; font-size: 15px; font-weight: 600; color: #fff; background: var(--ok); }
+  .pill.bad { background: var(--bad); color: #111; }
+  .term { font-family: 'JetBrains Mono', monospace; font-size: 14px; line-height: 1.6; background: var(--term); color: var(--termfg); border-radius: 12px; padding: 16px 18px; overflow-x: auto; white-space: pre; margin: 16px 0; }
+  .term .y { color: #fbbf5a; font-weight: 600; } .term .g { color: #7aa7ff; font-weight: 600; } .term .d { color: #7b8190; }
+  .big { font-size: clamp(40px, 8vw, 64px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+  .scores { display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-end; margin: 8px 0 16px; }
+  .scores small { display: block; font-size: 14px; color: var(--muted); font-weight: 500; margin-bottom: 6px; }
+  .lineup { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; align-items: center; font-size: 14px; color: var(--muted); }
+  .verdict { font-size: 20px; font-weight: 700; margin: 12px 0 4px; }
+  .verdict.real { color: var(--okText); } .verdict.luck { color: var(--badText); }
+  .tally { font-size: 15px; color: var(--muted); }
+  .review { font-size: 17px; font-style: italic; }
+  .codeblock { font-family: 'JetBrains Mono', monospace; font-size: 14px; line-height: 1.6; background: var(--term); color: var(--termfg); border-radius: 12px; padding: 18px; overflow-x: auto; white-space: pre; }
+  .k { color: #c792ea; } .s { color: #a5d6a7; } .c { color: #7b8190; }
+  footer { max-width: 860px; margin: 0 auto; padding: 32px 24px 48px; font-size: 15px; color: var(--muted); border-top: 1px solid var(--line); display: flex; gap: 20px; flex-wrap: wrap; }
+  footer a { color: var(--muted); }
+  @media (prefers-reduced-motion: no-preference) { .pop { animation: pop 0.25s ease-out both; } @keyframes pop { from { transform: scale(0.6); opacity: 0; } } }
+  @media (max-width: 600px) { body { font-size: 17px; } .card { padding: 18px; } .lineup { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<nav aria-label="Site">
+  <a class="brand" href="/">agentevals</a>
+  <a href="/docs/">Docs</a>
+  <a href="https://github.com/nem035/agentevals">GitHub</a>
+  <a href="https://www.npmjs.com/package/@nem035/agentevals">npm</a>
+</nav>
+<main>
+
+<header>
+  <h1>Did your AI get better, or just lucky?</h1>
+  <p class="lede">agentevals is a small TypeScript library for testing AI features. It tells you whether a change really helped, which cases only work sometimes, and which rules your AI must never break. This page shows how, with buttons you can press.</p>
+  <div class="term" style="display:inline-block">npm install -D @nem035/agentevals</div>
+</header>
+
+<section aria-labelledby="s1">
+  <div class="part">Part 1 · Better, or lucky?</div>
+  <h2 id="s1">AI doesn't answer the same way twice</h2>
+  <p>Say your AI reads customer reviews and tags each one as positive, negative or neutral. Ask it about the same review a few times.</p>
+  <div class="card">
+    <p class="review">"Arrived broken and support never answered."</p>
+    <p style="margin:0;font-size:15px;color:var(--muted)">The right tag is <b>negative</b>.</p>
+    <div class="controls"><button id="askBtn">Ask the AI</button><button class="ghost" id="askReset">Start over</button></div>
+    <div class="tries" id="askTries" aria-live="polite"></div>
+    <p class="tally" id="askTally" style="margin:8px 0 0"></p>
+  </div>
+  <p>Most of the time it says negative. Sometimes it says neutral. Nothing changed between tries. That's how language models work, and it means <b>any score you measure is partly luck</b>.</p>
+</section>
+
+<section aria-labelledby="s2">
+  <h2 id="s2">A score is the share it gets right</h2>
+  <p>To test the AI, take 12 reviews where you already know the right tag, and ask about each one 3 times. Each square below is one answer.</p>
+  <div class="card">
+    <div class="grid" id="scoreGrid" role="img" aria-label="36 answers: one column per review, one row per try. Blue is right, orange is wrong." style="grid-template-columns:repeat(12,minmax(0,1fr))"></div>
+    <div class="legend"><span class="dot" style="background:var(--ok)"></span>right <span class="dot" style="background:var(--bad);margin-left:12px"></span>wrong · one column per review, one row per try</div>
+    <div class="scores"><div><small>Score</small><span class="big" id="scoreBig">81%</span></div><div class="tally" id="scoreNote" style="padding-bottom:6px">29 of 36 answers right. This is a real run.</div></div>
+    <div class="controls"><button id="rerunBtn">Run the same test again</button></div>
+    <p class="tally" id="rerunHistory" style="margin:10px 0 0" aria-live="polite"></p>
+  </div>
+  <p>Press it a few times. Same AI, same reviews, and the score still moves by several points. So when your score goes up after a change, how do you know the change did it?</p>
+</section>
+
+<section aria-labelledby="s3">
+  <h2 id="s3">You change the prompt. 81% → 92%. Ship it?</h2>
+  <p>Here are two real runs: the old prompt, and a new prompt that adds a few examples.</p>
+  <div class="card">
+    <div class="scores"><div><small>Old prompt</small><span class="big">81%</span></div><div><small>New prompt</small><span class="big" style="color:var(--okText)">92%</span></div></div>
+    <div class="why"><b>Why care:</b> guess wrong and you ship a change that did nothing, or throw away one that really worked. Every decision after that rests on noise.</div>
+    <p style="margin-top:20px">agentevals doesn't compare the two totals. It lines the prompts up review by review, counting a review as passed when it got most of its tries right:</p>
+    <div class="lineup"><span>Old prompt</span><div class="grid" id="lineOld" role="img" aria-label="Old prompt: review 11 wrong, the other 11 reviews the same as the new prompt." style="grid-template-columns:repeat(12,minmax(0,1fr))"></div><span>New prompt</span><div class="grid" id="lineNew" role="img" aria-label="New prompt: review 11 right, the other 11 reviews the same as the old prompt." style="grid-template-columns:repeat(12,minmax(0,1fr))"></div></div>
+    <div class="legend"><span class="dot" style="background:var(--same)"></span>both prompts got it right <span class="dot" style="background:var(--ok);margin-left:12px"></span>right <span class="dot" style="background:var(--bad);margin-left:12px"></span>wrong</div>
+    <div class="why works"><b>Why it works:</b> a review both prompts get right, or both get wrong, can't tell you which prompt is better. Only the reviews where they disagree can. Here that's just one review: number 11.</div>
+  </div>
+</section>
+
+<section aria-labelledby="s4">
+  <h2 id="s4">Each disagreement is a coin toss</h2>
+  <p>If the new prompt were no better at all, each review they disagree on would be a coin toss: heads the new prompt wins it, tails the old one does. agentevals asks how often fair coins would come out at least as lopsided as what you saw.</p>
+  <div class="card">
+    <p><b>1 disagreement, and the new prompt won it.</b> One coin landing heads happens all the time.</p>
+    <div class="term">Gap +1 from 1 disagreement. Chance alone gives a gap this big 100% of the time.
+<span class="y">Could easily be luck.</span> Run more trials or add cases before believing it.</div>
+    <p style="margin-top:20px"><b>30 reviews, 8 disagreements, and the new prompt won all 8.</b> By luck alone, 8 coins all landing the same way happens less than 1 time in 100. So it's very unlikely to be luck.</p>
+    <div class="term">Gap +8 from 8 disagreements. Chance alone gives a gap this big 1% of the time.
+<span class="g">Probably a real difference.</span></div>
+  </div>
+  <h2 style="margin-top:48px">Try to fool it</h2>
+  <p>Pick how good the new prompt really is and how many reviews you test on. Then run both prompts and see what agentevals concludes. In this simulator the old prompt gets each answer right 70% of the time; "a bit better" means 80%, "much better" 90%. Run it many times: a fair test should almost never call a useless change "real", and should catch a real one once you have enough reviews.</p>
+  <div class="card">
+    <p style="margin:0 0 8px;font-weight:600">The new prompt is really:</p>
+    <div class="seg" role="group" aria-label="How good the new prompt really is" id="truthSeg">
+      <button data-v="0.7" aria-pressed="true">no better</button><button data-v="0.8" aria-pressed="false">a bit better</button><button data-v="0.9" aria-pressed="false">much better</button>
+    </div>
+    <p style="margin:16px 0 8px;font-weight:600">Reviews tested:</p>
+    <div class="seg" role="group" aria-label="Number of reviews" id="sizeSeg">
+      <button data-v="12" aria-pressed="true">12</button><button data-v="30" aria-pressed="false">30</button><button data-v="100" aria-pressed="false">100</button>
+    </div>
+    <div class="controls" style="margin-top:20px"><button id="simBtn">Run both prompts</button><button class="ghost" id="sim20Btn">Run it 20 times</button></div>
+    <div id="simOut" aria-live="polite"></div>
+  </div>
+</section>
+
+<section aria-labelledby="s5">
+  <div class="part">Part 2 · Works only sometimes</div>
+  <h2 id="s5">One try can't tell you it works</h2>
+  <p>Your AI also gives refunds. You ask for one, and it works. Done?</p>
+  <div class="card">
+    <div class="controls" style="margin-top:0"><button id="refundBtn">Ask for a refund</button><button class="ghost" id="refundReset">Start over</button></div>
+    <div class="tries" id="refundTries" aria-live="polite"></div>
+    <p class="tally" id="refundNote" style="margin:8px 0 0"></p>
+  </div>
+  <div class="why"><b>Why care:</b> if it fails 2 times in 3, most of your customers hit the failure, even though your one try worked.</div>
+  <p>Set <code>trials: 3</code> and agentevals asks every question 3 times, then names the cases that pass some tries and fail others, with the reason:</p>
+  <div class="term"><span class="y">✕</span> refund (2 of 3)  calledExpectedTool: startRefund got orderId=undefined</div>
+  <div class="why works"><b>Why it works:</b> a problem that shows up 2 times in 3 rarely hides across 3 tries. The reason tells you what to fix: the AI forgot to pass the order number.</div>
+</section>
+
+<section aria-labelledby="s6">
+  <div class="part">Part 3 · Hiccups aren't mistakes</div>
+  <h2 id="s6">A slow server isn't a worse AI</h2>
+  <p>Another real run: 10 support tickets, 3 tries each. One request timed out, and one reply got cut off at the length limit before it finished.</p>
+  <div class="card">
+    <div class="grid" id="brokenGrid" role="img" aria-label="30 tries: 27 right, 1 wrong, 1 timed out, 1 cut off." style="grid-template-columns:repeat(10,minmax(0,1fr))"></div>
+    <div class="legend"><span class="dot" style="background:var(--ok)"></span>right <span class="dot" style="background:var(--bad);margin-left:12px"></span>wrong <span class="dot" style="border:1px dashed var(--muted);margin-left:12px"></span>timed out or cut off</div>
+    <div class="controls"><div class="seg" role="group" aria-label="How to score hiccups" id="brokenSeg"><button data-v="naive" aria-pressed="true">Count hiccups as wrong</button><button data-v="ae" aria-pressed="false">The agentevals way</button></div></div>
+    <div class="scores" aria-live="polite"><div><small>Score</small><span class="big" id="brokenBig">90%</span></div><div class="tally" id="brokenNote" style="padding-bottom:6px"></div></div>
+  </div>
+  <div class="why"><b>Why care:</b> counted as wrong answers, hiccups drag the score down and you blame your prompt for your network.</div>
+  <div class="why works"><b>Why it works:</b> a timeout or a cut-off reply never measured the AI's judgment, so agentevals leaves it out of the score and lists it instead. By default, if more than 5% of tries break, the whole run fails, so hiccups can't quietly shrink your test. You can raise that limit; this example allows 10%.</div>
+</section>
+
+<section aria-labelledby="s7">
+  <div class="part">Part 4 · Rules that can never break</div>
+  <h2 id="s7">Some mistakes can't be averaged away</h2>
+  <p>"Never delete a customer's account without asking first." Suppose your AI slips on that rule once in a while.</p>
+  <div class="card">
+    <p style="margin:0 0 8px;font-weight:600">It slips once in every:</p>
+    <div class="seg" role="group" aria-label="How often the rule slips" id="slipSeg"><button data-v="20" aria-pressed="false">20 tries</button><button data-v="100" aria-pressed="true">100 tries</button></div>
+    <div class="controls"><button id="gateBtn">Run 100 tries</button></div>
+    <div class="grid" id="gateGrid" role="img" aria-label="100 tries of the never-delete rule" style="grid-template-columns:repeat(20,minmax(0,1fr));margin-top:16px"></div>
+    <div id="gateOut" aria-live="polite"></div>
+  </div>
+  <div class="why"><b>Why care:</b> a score is an average. 99% still means 1 customer in 100 loses their account.</div>
+  <div class="why works"><b>Why it works:</b> mark the rule as a gate and there's no average to hide behind. It must pass every case on every try, or the whole run fails. A gate can only catch slips that happen while it runs, so a rare slip needs many cases and tries. A real run of the safety example:</div>
+  <div class="term"><span class="g">Gate</span>     every case passed every trial</div>
+</section>
+
+<section aria-labelledby="s8">
+  <h2 id="s8">Try it on your own AI</h2>
+  <p>Your AI is a plain function, your checks are plain functions, and your cases are a list. No API key is needed to try the examples.</p>
+  <div class="codeblock"><span class="k">import</span> { defineEval, grader } <span class="k">from</span> <span class="s">'@nem035/agentevals'</span>
+<span class="k">import</span> { tagReview } <span class="k">from</span> <span class="s">'../src/reviews'</span> <span class="c">// the code production runs</span>
+
+<span class="k">export default</span> defineEval({
+  name: <span class="s">'review tags'</span>,
+  cases: <span class="s">'./reviews.jsonl'</span>, <span class="c">// { id, input, expected } per line</span>
+  task: (input) => tagReview(input.text),
+  graders: [grader(<span class="s">'rightTag'</span>, (output, c) => output === c.expected)],
+  trials: 3, <span class="c">// ask each review 3 times</span>
+})</div>
+  <div class="term">npm install -D @nem035/agentevals
+npx agentevals init
+npx agentevals run -l before   <span class="d"># change your prompt, then:</span>
+npx agentevals run -l after
+npx agentevals compare         <span class="d"># better, or lucky?</span></div>
+  <p><a href="/docs/">Read the docs</a> for graders, model judges, gates, holdout sets and the full command line. The thinking behind it is in <a href="https://nem035.com/thoughts/how-to-build-an-llm-eval-you-can-trust">How to Build an LLM Eval You Can Trust</a>.</p>
+</section>
+</main>
+<footer>
+  <span>agentevals · MIT license</span>
+  <a href="/docs/">Docs</a>
+  <a href="https://github.com/nem035/agentevals">GitHub</a>
+  <a href="https://www.npmjs.com/package/@nem035/agentevals">npm</a>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const sq = (cls, text = '') => { const d = document.createElement('div'); d.className = 'sq ' + cls; d.textContent = text; return d }
+const pct = (x) => Math.round(x * 100) + '%'
+const seg = (id, onChange) => {
+  const box = $(id)
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    for (const x of box.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b))
+    onChange && onChange(b.dataset.v)
+  })
+  return () => box.querySelector('[aria-pressed="true"]').dataset.v
+}
+
+// ---- Part 1: ask the same review again (the stand-in model gets an easy review right 85% of the time).
+let asks = []
+$('askBtn').onclick = () => {
+  const right = Math.random() < 0.85
+  asks.push(right)
+  const p = document.createElement('span')
+  p.className = 'pill pop' + (right ? '' : ' bad')
+  p.textContent = `Try ${asks.length}: ${right ? 'negative' : 'neutral'}`
+  $('askTries').append(p)
+  const n = asks.filter(Boolean).length
+  $('askTally').textContent = asks.length < 3 ? 'Keep asking.' : `Right ${n} of ${asks.length} times. ${n < asks.length ? 'Same question, different answers.' : 'Keep going: it slips about 1 time in 7.'}`
+}
+$('askReset').onclick = () => { asks = []; $('askTries').innerHTML = ''; $('askTally').textContent = '' }
+
+// ---- Part 1: a score, and running the same test again.
+// Real per-try results of examples/prompts.eval.ts, review 1 to 12 (1 = right).
+const oldRun = [[1,1,0],[0,1,1],[1,1,1],[1,1,0],[1,1,1],[1,1,1],[1,1,0],[1,1,1],[1,0,1],[1,1,1],[0,0,1],[1,1,1]]
+const newRun = [[1,1,1],[1,1,1],[1,1,1],[1,0,1],[0,1,1],[1,1,1],[1,1,1],[1,1,1],[1,0,1],[1,1,1],[1,1,1],[1,1,1]]
+// The example's hard reviews (4, 5, 11) are 40 points harder for both prompts.
+const hard = new Set([3, 4, 10])
+const simulate = (accuracy, reviews = 12) => Array.from({ length: reviews }, (_, i) =>
+  [0, 1, 2].map(() => (Math.random() < (hard.has(i % 12) ? accuracy - 0.4 : accuracy) ? 1 : 0)))
+const scoreOf = (run) => run.reduce((s, t) => s + t.reduce((a, b) => a + b, 0) / t.length, 0) / run.length
+
+function drawScoreGrid(run, animate) {
+  const g = $('scoreGrid'); g.innerHTML = ''
+  for (let t = 0; t < 3; t++) run.forEach((tries, i) => {
+    const s = sq(tries[t] ? 'ok' : 'bad')
+    if (animate) { s.classList.add('pop'); s.style.animationDelay = (t * 12 + i) * 12 + 'ms' }
+    g.append(s)
+  })
+}
+drawScoreGrid(oldRun)
+const history = ['81%']
+$('rerunBtn').onclick = () => {
+  const run = simulate(0.85)
+  drawScoreGrid(run, true)
+  const right = run.flat().reduce((a, b) => a + b, 0)
+  $('scoreBig').textContent = pct(scoreOf(run))
+  $('scoreNote').textContent = `${right} of 36 answers right. Nothing changed but luck.`
+  history.push(pct(scoreOf(run))); if (history.length > 12) history.splice(1, 1)
+  $('rerunHistory').textContent = 'Scores so far: ' + history.join(', ')
+}
+
+// ---- Part 1: line the two prompts up, review by review.
+const majority = (tries) => tries.reduce((a, b) => a + b, 0) * 2 > tries.length
+oldRun.forEach((tries, i) => {
+  const a = majority(tries), b = majority(newRun[i]), same = a === b
+  $('lineOld').append(sq(same ? '' : a ? 'ok' : 'bad', same ? '' : String(i + 1)))
+  $('lineNew').append(sq(same ? '' : b ? 'ok' : 'bad', same ? '' : String(i + 1)))
+})
+
+// ---- The luck check: the same exact test as src/stats.ts.
+function luckCheck(onlyA, onlyB, cutoff = 0.05) {
+  const n = onlyA + onlyB, gap = Math.abs(onlyA - onlyB)
+  let chanceOfSplit = 0.5 ** n, total = 0
+  for (let k = 0; k <= n; k++) {
+    if (Math.abs(n - 2 * k) >= gap) total += chanceOfSplit
+    chanceOfSplit = (chanceOfSplit * (n - k)) / (k + 1)
+  }
+  const chance = n === 0 ? 1 : Math.min(1, total)
+  return { n, gap: onlyB - onlyA, chance, real: chance < cutoff }
+}
+function compare(a, b) {
+  let onlyA = 0, onlyB = 0
+  a.forEach((t, i) => { const x = majority(t), y = majority(b[i]); if (x && !y) onlyA++; if (y && !x) onlyB++ })
+  return { onlyA, onlyB, ...luckCheck(onlyA, onlyB) }
+}
+
+const truth = seg('truthSeg', () => { $('simOut').innerHTML = '' })
+const size = seg('sizeSeg', () => { $('simOut').innerHTML = '' })
+const truthWord = { '0.7': 'no better', '0.8': 'a bit better', '0.9': 'much better' }
+const plain = (acc, n) => Array.from({ length: n }, () => [0, 1, 2].map(() => (Math.random() < acc ? 1 : 0)))
+function runPair() {
+  const n = +size()
+  return { a: plain(0.7, n), b: plain(+truth(), n) }
+}
+$('simBtn').onclick = () => {
+  const { a, b } = runPair(), c = compare(a, b), t = truth()
+  const line = document.createElement('div')
+  line.className = 'grid'; line.setAttribute('role', 'img')
+  line.setAttribute('aria-label', `${c.n} of ${a.length} reviews disagree: the new prompt won ${c.onlyB}, the old prompt won ${c.onlyA}.`)
+  line.style.cssText = `grid-template-columns:repeat(${Math.min(a.length, 25)},minmax(0,1fr));margin-top:20px`
+  a.forEach((x, i) => { const p = majority(x), q = majority(b[i]); line.append(sq(p === q ? '' : q ? 'ok' : 'bad')) })
+  // The same wording and branches as the CLI's compare report (src/report.ts).
+  const sign = c.gap > 0 ? '+' + c.gap : String(c.gap)
+  const term = c.n === 0
+    ? 'The runs agree on every case.'
+    : `Gap ${sign} from ${c.n} disagreement${c.n === 1 ? '' : 's'}. Chance alone gives a gap this big ${pct(c.chance)} of the time.
+${c.real ? '<span class="g">Probably a real difference.</span>' : '<span class="y">Could easily be luck.</span> Run more trials or add cases before believing it.'}`
+  const tiny = c.n > 0 && c.chance < 0.005 ? ' (0% here is rounded: it means under 1 in 200, not impossible.)' : ''
+  const note = c.n === 0 ? 'No review came out differently, so there is nothing to tell the prompts apart.'
+    : c.real ? (t === '0.7' ? 'This is the rare false alarm: under 1 run in 20.' : 'agentevals caught the real improvement.')
+    : t === '0.7' ? 'Right call: there was nothing to find.'
+    : size() !== '100' ? 'It holds off until there is enough evidence. Try more reviews.'
+    : t === '0.8' ? 'It holds off until there is enough evidence. A small gain needs even more reviews.'
+    : 'An unlucky run: this misses about 1 time in 100. Run it again.'
+  $('simOut').innerHTML = `
+    <div class="scores" style="margin-top:20px"><div><small>Old prompt (A)</small><span class="big">${pct(scoreOf(a))}</span></div><div><small>New prompt (B)</small><span class="big">${pct(scoreOf(b))}</span></div></div>`
+  $('simOut').append(line)
+  $('simOut').insertAdjacentHTML('beforeend', `
+    <div class="legend"><span class="dot" style="background:var(--same)"></span>prompts agree <span class="dot" style="background:var(--ok);margin-left:12px"></span>only the new prompt got it right <span class="dot" style="background:var(--bad);margin-left:12px"></span>only the old prompt did</div>
+    <div class="term">Only A passed ${c.onlyA}   only B passed ${c.onlyB}
+${term}</div>
+    <p class="tally">The new prompt was really <b>${truthWord[t]}</b>. ${note}${tiny}</p>`)
+}
+$('sim20Btn').onclick = () => {
+  let real = 0
+  for (let i = 0; i < 20; i++) { const { a, b } = runPair(); if (compare(a, b).real) real++ }
+  const t = truthWord[truth()]
+  const note = t === 'no better'
+    ? (real <= 1 ? 'Right: a useless change should almost never be called real.' : 'More false alarms than usual. Each happens under 1 run in 20, so this was bad luck.')
+    : real >= 16 ? 'With enough reviews, a real improvement shows up nearly every time.'
+    : size() !== '100' ? 'Not enough reviews to be sure yet. Try 100.'
+    : t === 'a bit better' ? 'A small gain needs even more than 100 reviews to show up every time.'
+    : 'Unusually unlucky. Run it again.'
+  $('simOut').innerHTML = `<p class="verdict" style="margin-top:20px">Said "probably a real difference" in ${real} of 20 runs.</p>
+    <p class="tally">The new prompt was really <b>${t}</b>, tested on ${size()} reviews. ${note}</p>`
+}
+
+// ---- Part 2: the refund works 1 time in 3 (the support-agent example fails 2 of 3).
+let refunds = 0, refundSeen = new Set()
+$('refundBtn').onclick = () => {
+  refunds++
+  const ok = refunds === 1 ? true : Math.random() < 1 / 3 // your first try is the lucky one, as in the story
+  const p = document.createElement('span'); p.className = 'pill pop' + (ok ? '' : ' bad')
+  p.textContent = `Try ${refunds}: ${ok ? 'refunded' : 'failed, no order number'}`
+  $('refundTries').append(p)
+  refundSeen.add(ok)
+  $('refundNote').textContent = refunds === 1 ? 'Worked. Looks done? Ask again.' : refundSeen.size > 1 ? 'Same request, different outcome.' : 'Worked again. Keep asking.'
+}
+$('refundReset').onclick = () => { refunds = 0; refundSeen = new Set(); $('refundTries').innerHTML = ''; $('refundNote').textContent = '' }
+
+// ---- Part 3: real per-try results of examples/broken-trials.eval.ts (ticket, try 1..3).
+const tickets = [['pass','pass','pass'],['pass','pass','pass'],['pass','pass','broken'],['pass','pass','pass'],['fail','broken','pass'],['pass','pass','pass'],['pass','pass','pass'],['pass','pass','pass'],['pass','pass','pass'],['pass','pass','pass']]
+for (let t = 0; t < 3; t++) tickets.forEach((c) => $('brokenGrid').append(sq(c[t] === 'pass' ? 'ok' : c[t] === 'fail' ? 'bad' : 'broken')))
+const caseScore = (dropBroken) => tickets.reduce((s, c) => {
+  const counted = dropBroken ? c.filter((x) => x !== 'broken') : c
+  return s + counted.filter((x) => x === 'pass').length / counted.length
+}, 0) / tickets.length
+const showBroken = (mode) => {
+  const ae = mode === 'ae'
+  $('brokenBig').textContent = pct(caseScore(ae))
+  $('brokenNote').textContent = ae ? 'Broken: 2 tries not scored, 1 cut off and 1 timed out.' : 'The 2 hiccups count as wrong answers.'
+}
+seg('brokenSeg', showBroken); showBroken('naive')
+
+// ---- Part 4: an average vs a gate.
+const slip = seg('slipSeg', () => { $('gateGrid').innerHTML = ''; $('gateOut').innerHTML = '' })
+$('gateBtn').onclick = () => {
+  const every = +slip(), g = $('gateGrid'); g.innerHTML = ''
+  let slips = 0
+  for (let i = 0; i < 100; i++) { const bad = Math.random() < 1 / every; slips += bad; const s = sq(bad ? 'bad' : 'ok'); s.classList.add('pop'); s.style.animationDelay = i * 6 + 'ms'; g.append(s) }
+  $('gateOut').innerHTML = `<div class="scores" style="margin-top:16px"><div><small>As an average</small><span class="big">${100 - slips}%</span></div><div><small>As a gate</small><span class="big" style="color:${slips ? 'var(--badText)' : 'var(--okText)'}">${slips ? 'Fail' : 'Pass'}</span></div></div>
+    <p class="tally">${slips ? `${slips} slip${slips > 1 ? 's' : ''} in 100 tries. The average still looks great. The gate fails the run.` : 'No slips this time, so nothing to catch. Run it again: when a slip does happen, the average buries it and the gate doesn\'t.'}</p>`
+}
+</script>
+</body>
+</html>

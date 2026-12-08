@@ -1,10 +1,10 @@
 name: Publish agentevals.dev
 
-# The site is the README, so it republishes whenever the README changes.
+# The site is site/ plus the README at /docs/, so it republishes when either changes.
 on:
   push:
     branches: [main]
-    paths: ['README.md', 'package.json', 'scripts/build-site.sh', '.github/workflows/site.yml']
+    paths: ['site/**', 'README.md', 'package.json', 'scripts/build-site.sh', '.github/workflows/site.yml']
   workflow_dispatch:
 
 permissions:
