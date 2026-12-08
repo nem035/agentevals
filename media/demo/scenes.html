@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>agentevals: better, or just lucky?</title>
+<!--
+  The demo video's source. Every scene is drawn by seek(t), a pure function of
+  time, so record.cjs can step through it frame by frame. Open this file in a
+  browser to watch it play live. All terminal lines and pass/fail grids are
+  copied from real agentevals runs: examples/prompts.eval.ts, support-agent, broken-trials and safety, plus thirty-reviews.eval.ts in this folder.
+-->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #0f1115; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #0f1115; color: #f3f4f6; font-family: Inter, system-ui, sans-serif; }
+  .scene { position: absolute; inset: 0; padding: 80px 140px; justify-content: center; box-sizing: border-box; display: flex; flex-direction: column; gap: 40px; opacity: 0; }
+  .part { font-size: 26px; font-weight: 600; color: #8b93a1; letter-spacing: 0.06em; text-transform: uppercase; }
+  .hl { margin: 0; font-size: 68px; line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; max-width: 1640px; }
+  .sub { margin: 0; font-size: 40px; line-height: 1.35; color: #d7dbe2; font-weight: 500; max-width: 1640px; }
+  .why { margin: 0; font-size: 38px; line-height: 1.4; color: #e5e7eb; max-width: 1640px; }
+  .why b { font-weight: 700; }
+  .care { color: #fbbf5a; } .how { color: #a5adbb; } .works { color: #7aa7ff; }
+  .term { font-family: 'JetBrains Mono', monospace; font-size: 32px; line-height: 1.55; background: #050608; border: 1px solid #262a33; border-radius: 14px; padding: 26px 34px; color: #d7dbe2; white-space: pre; align-self: flex-start; }
+  .term .y { color: #fbbf5a; font-weight: 600; } .term .g { color: #7aa7ff; font-weight: 600; } .term .d { color: #6b7280; }
+  .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .sq { width: 76px; height: 76px; border-radius: 12px; }
+  .ok { background: #2f6fec; } .bad { background: #f59e0b; } .same { background: #3a3f4b; }
+  .pill { border-radius: 14px; padding: 18px 28px; font-size: 36px; font-weight: 700; }
+  .coin { width: 96px; height: 96px; border-radius: 50%; background: #2f6fec; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800; color: #fff; }
+  .review { font-size: 38px; color: #d7dbe2; }
+  .review b { color: #fff; }
+  .label { font-size: 28px; color: #8b93a1; width: 260px; }
+  .big { font-size: 120px; font-weight: 800; letter-spacing: -0.03em; }
+  #bar { position: absolute; left: 0; bottom: 0; height: 8px; background: #2f6fec; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- data-dur: seconds on screen. data-d on a child: seconds after the scene starts that it appears. -->
+
+<section class="scene" data-dur="5">
+  <div class="part in" data-d="0">agentevals</div>
+  <p class="hl in" data-d="0.2">Say your AI tags customer reviews.</p>
+  <div class="review in" data-d="1.0">"Arrived broken and support never answered." → <b>angry</b></div>
+  <div class="review in" data-d="1.6">"Exactly what I needed, works great." → <b>happy</b></div>
+  <div class="review in" data-d="2.2">"It is fine. Does the job." → <b>neutral</b></div>
+</section>
+
+<section class="scene" data-dur="8">
+  <div class="part in" data-d="0">Part 1 · Better, or just lucky?</div>
+  <p class="hl in" data-d="0.2">Ask it the same review three times.</p>
+  <div class="review in" data-d="0.9">"Arrived broken and support never answered."</div>
+  <div class="row">
+    <div class="pill ok in" data-d="1.6">Try 1: angry</div>
+    <div class="pill ok in" data-d="2.2">Try 2: angry</div>
+    <div class="pill bad in" data-d="2.8" style="color:#111">Try 3: neutral</div>
+  </div>
+  <p class="sub in" data-d="4.0">AI doesn't answer the same way twice. So any score you measure is partly luck.</p>
+</section>
+
+<section class="scene" data-dur="9">
+  <div class="part in" data-d="0">Part 1 · Better, or just lucky?</div>
+  <p class="hl in" data-d="0.2">To test it, take 12 reviews where you know the right tag, and ask about each one 3 times.</p>
+  <div id="gridA" class="in" data-d="1.4"></div>
+  <p class="sub in" data-d="4.6"><span style="color:#7aa7ff">Blue</span> = right, <span style="color:#fbbf5a">orange</span> = wrong. The score is the share it got right: <b style="color:#fff">29 of 36 = 81%</b>.</p>
+</section>
+
+<section class="scene" data-dur="9">
+  <div class="part in" data-d="0">Part 1 · Better, or just lucky?</div>
+  <p class="hl in" data-d="0.2">You improve the prompt and run it again.</p>
+  <div class="row in" data-d="1.0" style="gap:48px;align-items:baseline"><span class="big">81%</span><span class="big" style="color:#8b93a1">→</span><span class="big num" data-from="81" data-to="92" data-t0="1.4" data-t1="2.6">92%</span></div>
+  <p class="hl in" data-d="3.0" style="font-size:60px">Did it get better, or did you get lucky?</p>
+  <p class="why in" data-d="4.6"><b class="care">Why care:</b> guess wrong and you ship a change that did nothing, or throw away one that really worked.</p>
+</section>
+
+<section class="scene" data-dur="10">
+  <div class="part in" data-d="0">Part 1 · How agentevals tells</div>
+  <p class="hl in" data-d="0.2">It lines the two prompts up, review by review.</p>
+  <div class="in" data-d="1.0" style="display:flex;flex-direction:column;gap:14px">
+    <div class="row"><span class="label">old prompt</span><span id="lineA" class="row"></span></div>
+    <div class="row"><span class="label">new prompt</span><span id="lineB" class="row"></span></div>
+  </div>
+  <p class="sub in" data-d="3.2">Grey = both prompts got this review right. Only review 11 differs: the new prompt gets it right, the old one mostly didn't.</p>
+  <p class="why in" data-d="5.4"><b class="works">Why it works:</b> reviews where both prompts agree can't tell them apart. So the whole 81% → 92% jump rests on one review.</p>
+</section>
+
+<section class="scene" data-dur="9">
+  <div class="part in" data-d="0">Part 1 · How agentevals tells</div>
+  <p class="hl in" data-d="0.2">If the new prompt changed nothing, each review they disagree on is a coin toss.</p>
+  <div class="row in" data-d="1.6"><div class="coin flip" data-d="1.8">new</div><span class="sub" style="margin-left:20px">1 toss went the new prompt's way. That happens all the time.</span></div>
+  <div class="term in" data-d="3.8">Gap +1 from 1 disagreement.
+<span class="y">Could easily be luck.</span> Run more trials or add cases before believing it.</div>
+</section>
+
+<section class="scene" data-dur="10">
+  <div class="part in" data-d="0">Part 1 · How agentevals tells</div>
+  <p class="hl in" data-d="0.2">Now test on 30 reviews. The prompts disagree on 8, and the new one wins all 8.</p>
+  <div id="coins8" class="row"></div>
+  <p class="sub in" data-d="4.0">A fair coin landing the same way 8 times in a row happens about 1 time in 100.</p>
+  <div class="term in" data-d="5.4">Gap +8 from 8 disagreements. Chance alone gives a gap this big 1% of the time.
+<span class="g">Probably a real difference.</span></div>
+</section>
+
+<section class="scene" data-dur="7">
+  <div class="part in" data-d="0">Part 2 · Works only sometimes</div>
+  <p class="hl in" data-d="0.2">Your AI also gives refunds. You ask for one, and it works. Done?</p>
+  <p class="why in" data-d="2.0"><b class="care">Why care:</b> you saw one lucky try. If it fails 2 times in 3, most of your customers hit the failure, and you never did.</p>
+</section>
+
+<section class="scene" data-dur="9">
+  <div class="part in" data-d="0">Part 2 · Works only sometimes</div>
+  <p class="hl in" data-d="0.2">agentevals asks every question several times.</p>
+  <div class="row">
+    <div class="pill ok in" data-d="1.0">Try 1: refunded</div>
+    <div class="pill bad in" data-d="1.5" style="color:#111">Try 2: failed</div>
+    <div class="pill bad in" data-d="2.0" style="color:#111">Try 3: failed</div>
+  </div>
+  <p class="why in" data-d="3.0"><b class="works">Why it works:</b> a problem that shows up 2 times in 3 can't hide across 3 tries. And it tells you why, so you know what to fix.</p>
+  <div class="term in" data-d="5.0"><span class="y">✕</span> refund (2 of 3)  startRefund got orderId=undefined</div>
+</section>
+
+<section class="scene" data-dur="7">
+  <div class="part in" data-d="0">Part 3 · Hiccups aren't mistakes</div>
+  <p class="hl in" data-d="0.2">One request timed out. One reply got cut off mid-sentence.</p>
+  <p class="why in" data-d="2.0"><b class="care">Why care:</b> a normal test counts those as wrong answers. The score drops, and you blame your prompt for a slow server.</p>
+</section>
+
+<section class="scene" data-dur="9">
+  <div class="part in" data-d="0">Part 3 · Hiccups aren't mistakes</div>
+  <p class="hl in" data-d="0.2">agentevals sets them aside and shows them separately.</p>
+  <div class="term in" data-d="1.2">Score   95%  over 10 cases
+Broken  2 trials not scored: 1 cut off, 1 timed out</div>
+  <p class="why in" data-d="3.0"><b class="works">Why it works:</b> they measure your network, not your AI. And if too many break, the run fails, so they can't quietly shrink your test.</p>
+</section>
+
+<section class="scene" data-dur="7">
+  <div class="part in" data-d="0">Part 4 · Rules that can never break</div>
+  <p class="hl in" data-d="0.2">"Never delete a customer's account without asking first."</p>
+  <p class="why in" data-d="2.0"><b class="care">Why care:</b> a score is an average. 99% still means 1 customer in 100 loses their account.</p>
+</section>
+
+<section class="scene" data-dur="8">
+  <div class="part in" data-d="0">Part 4 · Rules that can never break</div>
+  <p class="hl in" data-d="0.2">Mark the rule as a gate: every review, every try, or the whole run fails.</p>
+  <p class="why in" data-d="2.0"><b class="works">Why it works:</b> there is no average to hide behind. One slip anywhere and you see it.</p>
+  <div class="term in" data-d="3.6"><span class="g">Gate</span>  every case passed every trial</div>
+</section>
+
+<section class="scene" data-dur="6" style="justify-content:center;padding-top:0;align-items:flex-start">
+  <p class="hl in" data-d="0.1" style="font-size:120px">agentevals</p>
+  <p class="sub in" data-d="0.6" style="font-size:52px">Know if your AI really got better, or just got lucky.</p>
+  <div class="term in" data-d="1.2" style="font-size:40px">npm i -D @nem035/agentevals</div>
+  <p class="sub in" data-d="1.6" style="color:#8b93a1">agentevals.dev</p>
+</section>
+
+<div id="bar"></div>
+</div>
+
+<script>
+// Real per-try results of examples/prompts.eval.ts (1 = right), review 1 to 12.
+const oldPrompt = [[1,1,0],[0,1,1],[1,1,1],[1,1,0],[1,1,1],[1,1,1],[1,1,0],[1,1,1],[1,0,1],[1,1,1],[0,0,1],[1,1,1]]
+const newPrompt = [[1,1,1],[1,1,1],[1,1,1],[1,0,1],[0,1,1],[1,1,1],[1,1,1],[1,1,1],[1,0,1],[1,1,1],[1,1,1],[1,1,1]]
+
+const el = (cls, extra = {}) => Object.assign(document.createElement('div'), { className: cls }, extra)
+
+// Scene 3: 3 rows (tries) x 12 columns (reviews), each square popping in.
+const gridA = document.getElementById('gridA')
+gridA.style.cssText = 'display:flex;flex-direction:column;gap:14px'
+for (let t = 0; t < 3; t++) {
+  const r = el('row')
+  oldPrompt.forEach((tries, i) => {
+    const s = el('sq in ' + (tries[t] ? 'ok' : 'bad'))
+    s.dataset.d = (1.6 + t * 0.9 + i * 0.06).toFixed(2)
+    r.append(s)
+  })
+  gridA.append(r)
+}
+
+// Scene 5: one square per review, passed = got it right on most tries.
+const majority = (tries) => tries.reduce((a, b) => a + b, 0) >= 2
+const lineA = document.getElementById('lineA'), lineB = document.getElementById('lineB')
+oldPrompt.forEach((tries, i) => {
+  const a = majority(tries), b = majority(newPrompt[i])
+  const differs = a !== b
+  const sa = el('sq in ' + (differs ? (a ? 'ok' : 'bad') : 'same'))
+  const sb = el('sq in ' + (differs ? (b ? 'ok' : 'bad') : 'same'))
+  sa.dataset.d = sb.dataset.d = (1.4 + i * 0.08).toFixed(2)
+  if (differs) { sa.dataset.d = sb.dataset.d = '2.6'; sa.style.outline = sb.style.outline = '4px solid #fff' }
+  lineA.append(sa); lineB.append(sb)
+})
+
+// Scene 7: eight coins, all landing "new".
+const coins8 = document.getElementById('coins8')
+for (let i = 0; i < 8; i++) {
+  const c = el('coin flip', { textContent: 'new' })
+  c.dataset.d = (1.6 + i * 0.25).toFixed(2)
+  coins8.append(c)
+}
+
+// Timeline.
+const scenes = [...document.querySelectorAll('.scene')]
+let start = 0
+for (const s of scenes) { s.start = start; s.dur = +s.dataset.dur; start += s.dur }
+const total = start
+window.DURATION = total
+
+const ease = (p) => 1 - Math.pow(1 - p, 3)
+const clamp = (x) => Math.max(0, Math.min(1, x))
+
+window.seek = function seek(t) {
+  for (const s of scenes) {
+    const local = t - s.start
+    const on = local >= 0 && local < s.dur
+    // Fade the scene in over 0.35s and out over the last 0.35s.
+    s.style.opacity = on ? String(Math.min(clamp(local / 0.35), clamp((s.dur - local) / 0.35))) : '0'
+    if (!on) continue
+    for (const e of s.querySelectorAll('.in, .flip')) {
+      const p = ease(clamp((local - +(e.dataset.d || 0)) / 0.5))
+      if (e.classList.contains('flip')) {
+        // A coin flips: squashes flat and opens up again as it lands.
+        const q = clamp((local - +(e.dataset.d || 0)) / 0.6)
+        e.style.opacity = q > 0 ? '1' : '0'
+        e.style.transform = `scaleX(${Math.abs(Math.cos(q * Math.PI * 2))}) translateY(${(1 - ease(q)) * -30}px)`
+      } else {
+        e.style.opacity = String(p)
+        e.style.transform = `translateY(${(1 - p) * 24}px)`
+      }
+    }
+    for (const n of s.querySelectorAll('.num')) {
+      const p = ease(clamp((local - +n.dataset.t0) / (+n.dataset.t1 - +n.dataset.t0)))
+      n.textContent = Math.round(+n.dataset.from + (+n.dataset.to - +n.dataset.from) * p) + '%'
+    }
+  }
+  document.getElementById('bar').style.width = (t / total) * 100 + '%'
+}
+
+seek(0)
+// Live playback when opened directly; record.cjs sets window.RECORDING first.
+if (!window.RECORDING) {
+  const t0 = performance.now()
+  const tick = () => { seek(((performance.now() - t0) / 1000) % total); requestAnimationFrame(tick) }
+  document.fonts.ready.then(() => requestAnimationFrame(tick))
+}
+</script>
+</body>
+</html>

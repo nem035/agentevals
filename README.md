@@ -2,6 +2,10 @@
 
 Evals you can trust. Run your real code on a set of cases, grade each output, and get a score that says how much it can move, a list of trials that broke instead of quietly counting them as failures, and a luck check that tells you whether a change really helped.
 
+![A 2-minute explainer: AI answers vary, so scores are partly luck. agentevals compares two prompts review by review and treats each disagreement as a coin toss, telling a lucky 81% to 92% jump from a real improvement. It also runs each case several times to catch flaky ones, keeps timeouts and cut-off replies out of the score, and fails the run if a must-never-break rule slips once.](media/demo.gif)
+
+[Watch it sharper as an MP4](media/demo.mp4). The video's source is in [`media/demo`](media/demo).
+
 ```bash
 npm install -D @nem035/agentevals
 npx agentevals init
