@@ -9,7 +9,7 @@
     "access": "public"
   },
   "bin": {
-    "agentevals": "./bin/agentevals.js"
+    "agentevals": "bin/agentevals.js"
   },
   "exports": {
     ".": {
