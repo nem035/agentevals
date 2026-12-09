@@ -9,7 +9,7 @@ const pts = (s: ScoreSummary) =>
     ? ''
     : s.cases < 2
       ? pc.dim('(one case is too few for a range)')
-      : `give or take ${Math.round(((s.high - s.low) / 2) * 100)} points`
+      : `likely ${pct(s.low)} to ${pct(s.high)}`
 const short = (v: unknown, max = 60) => {
   const text = JSON.stringify(v) ?? String(v)
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
@@ -30,7 +30,15 @@ export function formatRun(run: RunRecord, summary: RunSummary, opts: { maxFailur
 
   if (run.options.gate) {
     const failing = run.cases.filter((c) => c.trials.some((t) => t.status === 'fail'))
-    row('Gate', failing.length ? pc.red(`${plural(failing.length, 'case')} failed`) : pc.green('every case passed every trial'))
+    const { broken, total } = summary.trials
+    row(
+      'Gate',
+      failing.length
+        ? pc.red(`${plural(failing.length, 'case')} failed`)
+        : broken
+          ? pc.red(broken === total ? `never checked: all ${plural(broken, 'trial')} broke` : `not checked every time: ${plural(broken, 'trial')} broke`)
+          : pc.green('every case passed every trial'),
+    )
   } else {
     row('Score', scoreLine(summary.all))
   }
@@ -91,7 +99,9 @@ function comparisonLines(c: Comparison, aName: string, bName: string): string[] 
     `   Gap ${gap} from ${plural(c.disagreements, 'disagreement')}. Chance alone gives a gap this big ${pct(c.chance)} of the time.`,
     c.probablyReal
       ? `   ${pc.green('Probably a real difference.')}`
-      : `   ${pc.yellow('Could easily be luck.')} Run more trials or add cases before believing it.`,
+      : c.disagreements < c.needed
+        ? `   ${pc.yellow('Could easily be luck.')} Too few disagreements to ever tell: even ${c.disagreements} of ${c.disagreements} going one way happens by chance. Add cases until at least ${c.needed} disagree.`
+        : `   ${pc.yellow('Could easily be luck.')} Run more trials or add cases before believing it.`,
   )
   return lines
 }

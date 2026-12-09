@@ -136,7 +136,7 @@
   <div class="card">
     <p><b>1 disagreement, and the new prompt won it.</b> One coin landing heads happens all the time.</p>
     <div class="term">Gap +1 from 1 disagreement. Chance alone gives a gap this big 100% of the time.
-<span class="y">Could easily be luck.</span> Run more trials or add cases before believing it.</div>
+<span class="y">Could easily be luck.</span> Too few disagreements to ever tell: even 1 of 1 going one way happens by chance. Add cases until at least 6 disagree.</div>
     <p style="margin-top:20px"><b>30 reviews, 8 disagreements, and the new prompt won all 8.</b> By luck alone, 8 coins all landing the same way happens less than 1 time in 100. So it's very unlikely to be luck.</p>
     <div class="term">Gap +8 from 8 disagreements. Chance alone gives a gap this big 1% of the time.
 <span class="g">Probably a real difference.</span></div>
@@ -305,7 +305,7 @@ function luckCheck(onlyA, onlyB, cutoff = 0.05) {
     chanceOfSplit = (chanceOfSplit * (n - k)) / (k + 1)
   }
   const chance = n === 0 ? 1 : Math.min(1, total)
-  return { n, gap: onlyB - onlyA, chance, real: chance < cutoff }
+  return { n, gap: onlyB - onlyA, chance, real: chance < cutoff, needed: Math.floor(1 - Math.log2(cutoff)) + 1 }
 }
 function compare(a, b) {
   let onlyA = 0, onlyB = 0
@@ -333,7 +333,7 @@ $('simBtn').onclick = () => {
   const term = c.n === 0
     ? 'The runs agree on every case.'
     : `Gap ${sign} from ${c.n} disagreement${c.n === 1 ? '' : 's'}. Chance alone gives a gap this big ${pct(c.chance)} of the time.
-${c.real ? '<span class="g">Probably a real difference.</span>' : '<span class="y">Could easily be luck.</span> Run more trials or add cases before believing it.'}`
+${c.real ? '<span class="g">Probably a real difference.</span>' : c.n < c.needed ? `<span class="y">Could easily be luck.</span> Too few disagreements to ever tell: even ${c.n} of ${c.n} going one way happens by chance. Add cases until at least ${c.needed} disagree.` : '<span class="y">Could easily be luck.</span> Run more trials or add cases before believing it.'}`
   const tiny = c.n > 0 && c.chance < 0.005 ? ' (0% here is rounded: it means under 1 in 200, not impossible.)' : ''
   const note = c.n === 0 ? 'No review came out differently, so there is nothing to tell the prompts apart.'
     : c.real ? (t === '0.7' ? 'This is the rare false alarm: under 1 run in 20.' : 'agentevals caught the real improvement.')

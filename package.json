@@ -1,6 +1,6 @@
 {
   "name": "agentevals.dev",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Evals you can trust: per-case pass rates, broken runs kept out of the score, score ranges, a luck check for comparisons, and held-out cases.",
   "type": "module",
   "main": "./dist/index.js",

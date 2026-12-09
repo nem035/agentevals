@@ -25,14 +25,14 @@ async function extractDate(email: string, sentOn: string): Promise<string> {
 }
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 
-// Named after what it checks: two ISO dates are the same day.
-const sameDay = grader('sameDay', (output: string, c) => output === c.expected)
+// Named after what it checks: the exact ISO date string, so "2026-11-06".
+const exactDate = grader('exactDate', (output: string, c) => output === c.expected)
 
 export default defineEval({
   name: 'date extraction',
   cases: './dates.cases.jsonl',
   task: (input: { email: string; sentOn: string }) => extractDate(input.email, input.sentOn),
-  graders: [sameDay],
+  graders: [exactDate],
   trials: 1,
   holdout: 0.3,
 })

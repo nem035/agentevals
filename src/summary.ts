@@ -9,7 +9,10 @@ export function summarizeCase(c: CaseRecord): CaseSummary {
 
 export function scoreOf(cases: readonly CaseSummary[]): ScoreSummary {
   const measured = cases.filter((c) => c.passRate !== undefined)
-  const range = scoreRange(measured.map((c) => c.passRate as number))
+  const range = scoreRange(
+    measured.map((c) => c.passRate as number),
+    measured.reduce((n, c) => n + c.ran, 0),
+  )
   return {
     cases: measured.length,
     score: range?.score,
@@ -33,7 +36,8 @@ export function summarize(run: RunRecord): RunSummary {
   const test = hasHoldout ? scoreOf(cases.filter((c) => c.split === 'test')) : undefined
 
   const problems: string[] = []
-  if (trials.length && broken / trials.length > run.options.maxBroken) {
+  // A gate fails on any broken trial (below), so the share limit only applies to scored evals.
+  if (!run.options.gate && trials.length && broken / trials.length > run.options.maxBroken) {
     problems.push(
       `${broken} of ${trials.length} trials broke (limit ${Math.round(run.options.maxBroken * 100)}%). Fix the cause and rerun before comparing scores.`,
     )
@@ -41,6 +45,9 @@ export function summarize(run: RunRecord): RunSummary {
   if (run.options.gate) {
     const failing = cases.filter((c) => c.passRate !== undefined && c.passRate < 1)
     if (failing.length) problems.push(`Gate: ${failing.length} case${failing.length === 1 ? '' : 's'} did not pass every trial`)
+    // A gate promises the rule held on every trial; a broken trial never checked it.
+    if (broken === trials.length) problems.push(`Gate: all ${broken} trials broke, so the rule was never checked`)
+    else if (broken) problems.push(`Gate: ${broken} trial${broken === 1 ? '' : 's'} broke, so the rule was not checked every time`)
   }
   if (run.options.minScore !== undefined && all.score !== undefined && all.score < run.options.minScore) {
     problems.push(`Score ${pct(all.score)} is below the minimum ${pct(run.options.minScore)}`)

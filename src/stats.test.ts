@@ -16,6 +16,16 @@ describe('luckCheck', () => {
     expect(luckCheck(2, 7).gap).toBe(5)
   })
 
+  it('says how many disagreements could ever pass', () => {
+    expect(luckCheck(5, 0).needed).toBe(6) // 5 of 5 one way is 6.25%, over 5%
+    expect(luckCheck(6, 0).probablyReal).toBe(true)
+    expect(luckCheck(0, 0, 0.01).needed).toBe(8)
+  })
+
+  it('rejects a cutoff outside 0 to 1', () => {
+    for (const bad of [0, 1, 2, -0.1, Number.NaN]) expect(() => luckCheck(1, 1, bad)).toThrow(RangeError)
+  })
+
   it('treats no disagreements as no evidence', () => {
     expect(luckCheck(0, 0)).toMatchObject({ chance: 1, probablyReal: false, disagreements: 0 })
   })
@@ -35,10 +45,36 @@ describe('scoreRange', () => {
     expect(r.high).toBeGreaterThan(r.score)
   })
 
-  it('reproduces the give-or-take for 80 cases at 86%', () => {
-    const rates = [...Array(69).fill(1), ...Array(11).fill(0)]
-    const r = scoreRange(rates)!
-    expect(((r.high - r.low) / 2) * 100).toBeCloseTo(7.6, 0)
+  it('stays honest when every case passes or every case fails', () => {
+    const five = scoreRange([1, 1, 1, 1, 1])!
+    expect(five.low).toBeCloseTo(0.566, 3) // Wilson for 5 of 5
+    expect(five.high).toBe(1)
+    expect(scoreRange(Array(20).fill(1))!.low).toBeGreaterThan(five.low) // more cases, narrower
+    const none = scoreRange([0, 0, 0])!
+    expect(none.low).toBe(0)
+    expect(none.high).toBeGreaterThan(0.4)
+  })
+
+  it('matches the Wilson interval for one trial per case', () => {
+    const r = scoreRange([...Array(69).fill(1), ...Array(11).fill(0)])! // 69 of 80
+    expect(r.low).toBeCloseTo(0.7703, 3) // textbook Wilson, 95%
+    expect(r.high).toBeCloseTo(0.9215, 3)
+  })
+
+  it('narrows with more trials only as far as the cases really vary', () => {
+    const rates = [1, 1, 2 / 3, 1, 1 / 3, 1, 1, 1, 2 / 3, 1, 1, 1]
+    const oneEach = scoreRange(rates, rates.length)!
+    const threeEach = scoreRange(rates, rates.length * 3)!
+    expect(threeEach.high - threeEach.low).toBeLessThan(oneEach.high - oneEach.low)
+    const allPass = scoreRange(Array(5).fill(1), 15)!
+    expect(allPass.low).toBeCloseTo(0.566, 3) // no variation: count cases, not trials
+  })
+
+  it('widens with Student t when few cases share many trials', () => {
+    const r = scoreRange([0.9, 0.8, 0.85], 90)! // 3 cases x 30 trials
+    const z = scoreRange([0.9, 0.8, 0.85], 3)! // counting cases only
+    expect(r.low).toBeCloseTo(0.631, 2) // t with 2 degrees of freedom is 4.3, not 1.96 (which gave 0.762)
+    expect(r.high - r.low).toBeLessThan(z.high - z.low) // trials still narrow it
   })
 
   it('handles tiny inputs', () => {

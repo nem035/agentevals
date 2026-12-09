@@ -1,0 +1,610 @@
+{
+  "version": 1,
+  "eval": "review sentiment",
+  "variant": "zero-shot prompt",
+  "startedAt": "2026-12-08T21:10:42.101Z",
+  "durationMs": 1,
+  "options": {
+    "trials": 3,
+    "gate": false,
+    "timeoutMs": 60000,
+    "maxBroken": 0.05
+  },
+  "cases": [
+    {
+      "id": "review-1",
+      "split": "train",
+      "input": {
+        "text": "Arrived broken and support never answered."
+      },
+      "expected": "negative",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "negative",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "negative",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "fail",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": false,
+              "reason": "expected \"negative\", got \"neutral\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-2",
+      "split": "train",
+      "input": {
+        "text": "Exactly what I needed, works great."
+      },
+      "expected": "positive",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "fail",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": false,
+              "reason": "expected \"positive\", got \"neutral\""
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "positive",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "positive",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-3",
+      "split": "train",
+      "input": {
+        "text": "It is fine. Does the job."
+      },
+      "expected": "neutral",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-4",
+      "split": "train",
+      "input": {
+        "text": "Not bad at all, I would buy again."
+      },
+      "expected": "positive",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "positive",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "positive",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "fail",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": false,
+              "reason": "expected \"positive\", got \"neutral\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-5",
+      "split": "train",
+      "input": {
+        "text": "I wanted to love it, but it stopped charging after a week."
+      },
+      "expected": "negative",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "negative",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "negative",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "negative",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-6",
+      "split": "train",
+      "input": {
+        "text": "Cheaper than the others and just as good."
+      },
+      "expected": "positive",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "positive",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "positive",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "positive",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-7",
+      "split": "train",
+      "input": {
+        "text": "The color is different from the photo."
+      },
+      "expected": "negative",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "negative",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "negative",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "fail",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": false,
+              "reason": "expected \"negative\", got \"neutral\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-8",
+      "split": "train",
+      "input": {
+        "text": "Shipping took a while, product is ok."
+      },
+      "expected": "neutral",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-9",
+      "split": "train",
+      "input": {
+        "text": "Could not be happier!!!"
+      },
+      "expected": "positive",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "positive",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "fail",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": false,
+              "reason": "expected \"positive\", got \"neutral\""
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "positive",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-10",
+      "split": "train",
+      "input": {
+        "text": "Meh."
+      },
+      "expected": "neutral",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-11",
+      "split": "train",
+      "input": {
+        "text": "Great, another charger that dies in a week."
+      },
+      "expected": "negative",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "fail",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": false,
+              "reason": "expected \"negative\", got \"neutral\""
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "fail",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": false,
+              "reason": "expected \"negative\", got \"neutral\""
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "negative",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-12",
+      "split": "train",
+      "input": {
+        "text": "Does what it says."
+      },
+      "expected": "neutral",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": "neutral",
+          "verdicts": [
+            {
+              "grader": "equalsExpected",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

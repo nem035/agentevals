@@ -1,0 +1,612 @@
+{
+  "version": 1,
+  "eval": "ticket routing",
+  "startedAt": "2026-12-08T16:04:47.966Z",
+  "durationMs": 302,
+  "options": {
+    "trials": 3,
+    "gate": false,
+    "timeoutMs": 300,
+    "maxBroken": 0.1
+  },
+  "cases": [
+    {
+      "id": "refund",
+      "split": "train",
+      "input": {
+        "ticket": "I want a refund for my last order"
+      },
+      "expected": "billing",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "billing",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "billing",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "billing",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "double-charge",
+      "split": "train",
+      "input": {
+        "ticket": "You charged me twice this month"
+      },
+      "expected": "billing",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "billing",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "billing",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "billing",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card-declined",
+      "split": "train",
+      "input": {
+        "ticket": "My card keeps getting declined"
+      },
+      "expected": "billing",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "billing",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "billing",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "broken",
+          "broken": "cut off",
+          "error": "the reply hit the output limit",
+          "output": {
+            "text": "billing because the customer mentions that",
+            "toolCalls": [],
+            "finishReason": "length"
+          },
+          "verdicts": []
+        }
+      ]
+    },
+    {
+      "id": "invoice",
+      "split": "train",
+      "input": {
+        "ticket": "Can you resend my invoice?"
+      },
+      "expected": "billing",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "billing",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "billing",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "billing",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "late-delivery",
+      "split": "train",
+      "input": {
+        "ticket": "My package is a week late"
+      },
+      "expected": "shipping",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "fail",
+          "output": {
+            "text": "account",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": false,
+              "reason": "expected \"shipping\", got \"account\""
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 301,
+          "status": "broken",
+          "broken": "timed out",
+          "error": "timed out after 300ms",
+          "verdicts": []
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "shipping",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tracking",
+      "split": "train",
+      "input": {
+        "ticket": "The tracking link does not work"
+      },
+      "expected": "shipping",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "shipping",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "shipping",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "shipping",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wrong-address",
+      "split": "train",
+      "input": {
+        "ticket": "It was delivered to the wrong address"
+      },
+      "expected": "shipping",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "shipping",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "shipping",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "shipping",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "password",
+      "split": "train",
+      "input": {
+        "ticket": "I forgot my password"
+      },
+      "expected": "account",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "account",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "account",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "account",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "email-change",
+      "split": "train",
+      "input": {
+        "ticket": "How do I change my email?"
+      },
+      "expected": "account",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "account",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "account",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "account",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "delete-account",
+      "split": "train",
+      "input": {
+        "ticket": "Please close my account"
+      },
+      "expected": "account",
+      "trials": [
+        {
+          "trial": 0,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "account",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "account",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "durationMs": 0,
+          "status": "pass",
+          "output": {
+            "text": "account",
+            "toolCalls": [],
+            "finishReason": "stop"
+          },
+          "verdicts": [
+            {
+              "grader": "sameTeam",
+              "kind": "code",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

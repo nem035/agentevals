@@ -1,6 +1,6 @@
 # agentevals
 
-Evals you can trust. Run your real code on a set of cases, grade each output, and get a score that says how much it can move, a list of trials that broke instead of quietly counting them as failures, and a luck check that tells you whether a change really helped.
+Evals you can trust, for TypeScript and JavaScript. Run your real code on a set of cases, grade each output, and get a score that says how much it can move, a list of trials that broke instead of quietly counting them as failures, and a luck check that tells you whether a change really helped.
 
 ![A 2-minute explainer: AI answers vary, so scores are partly luck. agentevals compares two prompts review by review and treats each disagreement as a coin toss, telling a lucky 81% to 92% jump from a real improvement. It also runs each case several times to catch flaky ones, keeps timeouts and cut-off replies out of the score, and fails the run if a must-never-break rule slips once.](media/demo.gif)
 
@@ -14,14 +14,14 @@ npx agentevals run
 
 ```
  date extraction
-   Score    60%  give or take 44 points  over 5 cases
+   Score    60%  likely 23% to 88%  over 5 cases
    Broken   none
-   Train    50%  give or take 50 points  over 4 cases
+   Train    50%  likely 15% to 85%  over 4 cases
    Test     100%  (one case is too few for a range)  over 1 case
    Failures
-     ✕ two-weeks-from-friday  sameDay  got "unknown", expected "2026-11-06"
-     ✕ end-of-next-week  sameDay  got "unknown", expected "2026-10-30"
-   Saved    .agentevals/runs/date-extraction/2026-12-07T11-33-26-798Z.json
+     ✕ two-weeks-from-friday  exactDate  got "unknown", expected "2026-11-06"
+     ✕ end-of-next-week  exactDate  got "unknown", expected "2026-10-30"
+   Saved    .agentevals/runs/date-extraction/2026-12-09T10-35-26-944Z.json
 ```
 
 It works with any model client. Your task is a plain function, and the judge is a function from prompt to text. No API key is needed to try it.
@@ -39,7 +39,7 @@ export default defineEval({
   name: 'date extraction',
   cases: './dates.cases.jsonl', // { id, input, expected?, tags? } per line
   task: (input) => extractDate(input.email, input.sentOn),
-  graders: [grader('sameDay', (output, c) => output === c.expected)],
+  graders: [grader('exactDate', (output, c) => output === c.expected)],
   trials: 3,
   holdout: 0.3,
 })
@@ -53,15 +53,17 @@ Three things, and each one is a plain value you can build however you like:
 | `task` | Your code under test, `(input, { signal, trial, caseId }) => output`. Call the same function production calls. |
 | `graders` | Checks on the output. Each returns `true`, `false`, or `{ pass, reason }`. |
 
+Optional settings include `trials` (tries per case, default 1), `holdout`, `gate`, `timeoutMs`, `maxBroken`, and `minScore`: with `minScore: 0.8`, a score under 80% fails the run.
+
 ## What a run tells you
 
-**A score with its range.** "60%, give or take 44 points over 5 cases" means another set of cases like these could easily land anywhere from 16% to 100%. Add cases to narrow it. Each case counts once, so three trials of one case never weigh like three cases.
+**A score with its range.** "60%, likely 23% to 88% over 5 cases" is a 95% range: another set of cases like these would most likely score somewhere in it. Add cases to narrow it. A perfect score gets a range too, since 5 of 5 passing still only shows it's likely above 57%. Each case counts once, so three trials of one case never weigh like three cases.
 
-**Broken trials, kept out of the score.** A trial that timed out, threw, got cut off at the output limit, or whose grader crashed did not measure the model. It is listed by reason and not scored. If more than 5% of trials broke, the run fails, because the score is then partly about your setup. If the model itself produced something wrong (bad JSON, a refusal), throw `fail('reason')` so it counts as a real failure.
+**Broken trials, kept out of the score.** A trial that timed out, threw, got cut off at the output limit, or whose grader crashed did not measure the model. It is listed by reason and not scored. By default, if more than 5% of trials broke, the run fails, because the score is then partly about your setup (`maxBroken` changes the limit). If the model itself produced something wrong (bad JSON, a refusal), throw `fail('reason')` so it counts as a real failure. A reply cut off at the output limit counts as broken because the limit is usually a setting of the eval; if production uses the same limit, so users would see that cut-off reply, check for it in your task (with the AI SDK, `finishReason === 'length'`) and throw `fail('cut off')` instead.
 
 **Flaky cases.** With `trials: 3`, each case gets a pass rate. Cases that passed some trials and failed others are listed by name.
 
-**Train and test.** `holdout: 0.3` sets aside about 30% of cases by a hash of their id, so the split never changes. The report names the train failures and only counts the test failures, so you fix prompts against cases you read and check them on cases you didn't.
+**Train and test.** `holdout: 0.3` sets aside about 30% of cases by a hash of their id, so the split never changes. Failing train cases are listed by name. Failing test cases are only counted, so you don't tune the prompt to them: you fix prompts against cases you read and check them on cases you didn't.
 
 ## Did the change help?
 
@@ -82,7 +84,9 @@ npx agentevals compare            # newest run vs. the one before it
    Only B passed refund-partial, refund-no-id, ...
 ```
 
-Cases both runs agree on can't explain the difference, so only the disagreements are counted. If the change did nothing, each disagreement is a coin toss between A and B. The chance is how often coin tosses alone give a gap at least this big. Under 5%, it's probably real. With several trials, each case counts by its majority.
+Cases both runs agree on can't explain the difference, so only the disagreements are counted. If the change did nothing, each disagreement is a coin toss between A and B. The chance is how often coin tosses alone give a gap at least this big. Under 5%, luck alone rarely gives a gap this big, so the report calls it probably real.
+
+With several trials, each case counts by its majority. A tie (say 2 of 4) is left out, so use an odd number of trials; a broken trial can still leave a tie. And small tests can never pass: even 5 of 5 disagreements going one way happens by chance 6% of the time, so you need at least 6 disagreements, and the report says so when you have fewer.
 
 To compare prompts or models in one run, use `variants` instead of `task`. The first is the baseline and the rest are compared against it:
 
@@ -117,7 +121,7 @@ grader('sameDay', (out, c) => sameDay(parse(out), parse(c.expected)))
 
 Name a grader after what it actually checks. The name is what people read in a failure, and a text comparison called `wrongDate` turns into "the model gets dates wrong" in someone's head.
 
-Outputs from the AI SDK's `generateText` are read as they are: the graders find `text` and every step's tool calls. Other values are stored as JSON.
+Return the result of the AI SDK's `generateText` directly: graders read its text and every step's tool calls. Any other output is stored as JSON.
 
 ### Judges
 
@@ -161,7 +165,7 @@ defineEval({
 })
 ```
 
-A gate is for behavior that must hold every time: one failed trial fails the run. Use a scored eval for "how good is it" and a gate for "never do this".
+A gate is for behavior that must hold every time: one failed trial fails the run, and so does one broken trial, since a trial that timed out never checked the rule (so `maxBroken` doesn't apply to gates). A gate only sees what happens while it runs, so a rare slip needs many cases and trials to show up. Use a scored eval for "how good is it" and a gate for "never do this".
 
 ## CLI
 
@@ -211,7 +215,7 @@ if (!all.probablyReal) console.log(`Gap ${all.gap} could be luck (${Math.round(a
 console.log(summarize(after).all) // { cases, score, low, high, flaky }
 ```
 
-The stats are exported too: `luckCheck(onlyA, onlyB)`, `scoreRange(passRates)`, and `splitOf(id, holdout)`.
+The stats are exported too: `luckCheck(onlyA, onlyB, cutoff?)` (its `needed` is the fewest disagreements that could ever pass), `scoreRange(passRates, totalTrials?)` (pass the total trial count when cases had several), and `splitOf(id, holdout)`.
 
 ## Agent skill
 
