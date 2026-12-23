@@ -1,6 +1,6 @@
 # agentevals
 
-Evals you can trust, for TypeScript and JavaScript. Run your real code on a set of cases, grade each output, and get a score that says how much it can move, a list of trials that broke instead of quietly counting them as failures, and a luck check that tells you whether a change really helped.
+Evals you can trust, for TypeScript and JavaScript. Run your real code on a set of cases, grade each output, and get a score that says how much it can move, a list of trials that broke instead of quietly counting them as failures, and a comparison of which cases improved or got worse.
 
 ![A 2-minute explainer: AI answers vary, so scores are partly luck. agentevals compares two prompts review by review and treats each disagreement as a coin toss, telling a lucky 81% to 92% jump from a real improvement. It also runs each case several times to catch flaky ones, keeps timeouts and cut-off replies out of the score, and fails the run if a must-never-break rule slips once.](media/demo.gif)
 
@@ -53,40 +53,52 @@ Three things, and each one is a plain value you can build however you like:
 | `task` | Your code under test, `(input, { signal, trial, caseId }) => output`. Call the same function production calls. |
 | `graders` | Checks on the output. Each returns `true`, `false`, or `{ pass, reason }`. |
 
-Optional settings include `trials` (tries per case, default 1), `holdout`, `gate`, `timeoutMs`, `maxBroken`, and `minScore`: with `minScore: 0.8`, a score under 80% fails the run.
+Optional settings include `trials` (tries per case, default 1), `validation`, `holdout`, `gate`, `timeoutMs`, `maxBroken`, and `minScore`: with `minScore: 0.8`, a score under 80% fails the run.
 
 ## What a run tells you
 
-**A score with its range.** "60%, likely 23% to 88% over 5 cases" is a 95% range: another set of cases like these would most likely score somewhere in it. Add cases to narrow it. A perfect score gets a range too, since 5 of 5 passing still only shows it's likely above 57%. Each case counts once, so three trials of one case never weigh like three cases.
+**A score with its range.** "60%, likely 23% to 88% over 5 cases" is an approximate 95% confidence interval for the underlying rate, assuming representative, independent cases. It doesn't predict the next score. Add cases to narrow it. A perfect score gets a range too, since 5 of 5 passing still only shows it's likely above 57%. Each case counts once, so three trials of one case never weigh like three cases.
 
 **Broken trials, kept out of the score.** A trial that timed out, threw, got cut off at the output limit, or whose grader crashed did not measure the model. It is listed by reason and not scored. By default, if more than 5% of trials broke, the run fails, because the score is then partly about your setup (`maxBroken` changes the limit). If the model itself produced something wrong (bad JSON, a refusal), throw `fail('reason')` so it counts as a real failure. A reply cut off at the output limit counts as broken because the limit is usually a setting of the eval; if production uses the same limit, so users would see that cut-off reply, check for it in your task (with the AI SDK, `finishReason === 'length'`) and throw `fail('cut off')` instead.
 
-**Flaky cases.** With `trials: 3`, each case gets a pass rate. Cases that passed some trials and failed others are listed by name.
+**Flaky cases.** With `trials: 3`, each case gets a pass rate. Cases that passed some trials and failed others are counted. Only train cases are named.
 
-**Train and test.** `holdout: 0.3` sets aside about 30% of cases by a hash of their id, so the split never changes. Failing train cases are listed by name. Failing test cases are only counted, so you don't tune the prompt to them: you fix prompts against cases you read and check them on cases you didn't.
+## Hill climbing: what should I try next?
+
+Use **train** to understand mistakes, **validation** to choose a candidate, and **test** for a final check on cases you haven't used to pick the winner. Even seeing the test score without the answers can influence your next edit.
+
+Set `validation: 0.2, holdout: 0.2` on your eval for roughly 60% train, 20% validation and 20% test. Both shares refer to the full set. Give related cases the same optional `group` (e.g. a thread ID). Assignment is deterministic by group or case ID. Check actual sample sizes: small sets and similar IDs can be uneven. Adding validation keeps existing test assignments if you don't change the IDs, groups or holdout fraction. Previously viewed test results don't become independent again.
+
+With validation configured, `run` defaults to train. Existing two-way evals with just `holdout` still default to all cases. Choose a split explicitly when tuning.
+
+```bash
+npx agentevals run -s train -l before
+# Change one thing in the production code path.
+npx agentevals run -s train -l after --hypothesis "Pass the reply timestamp to resolve tomorrow"
+npx agentevals compare before after
+npx agentevals history -s train
+```
+
+Look at the regressions too. If the timestamp fixes new replies but breaks forwarded dates, make a small example of each. Compare promising changes with the baseline on `-s validation`. Once you've picked a candidate and decided what gain would justify its cost, compare just that candidate and the original on `-s test`. Use distinct labels for each version and split. If those results guide another edit, you need fresh final cases. Rerunning the same ones only checks run-to-run variation.
+
+`history` compares consecutive runs of the same eval, variant and split. It shows the hypothesis, paired gains and losses, skipped cases, mean trial duration (including grading), and optionally your supplied total USD cost for a single run. Cost isn't inferred. A combined run doesn't attribute costs to individual splits.
 
 ## Did the change help?
 
-Label runs and compare them:
+`compare` matches stable IDs with the same input, expected answer and split. It skips unmatched and unmeasured cases. Check skipped counts, grader changes and broken trials before interpreting a gain. Only train cases are named in reports; raw saved records still contain all data.
 
-```bash
-npx agentevals run -l before
-# edit the prompt
-npx agentevals run -l after
-npx agentevals compare            # newest run vs. the one before it
-```
+With repeated trials, compare **pass rates**: 2/3 to 3/3 contributes +1/3, even though both versions passed a majority. Each case counts once. For example, on the saved review runs:
 
 ```
-   Only A passed 2   only B passed 7   (both passed 61, both failed 10)
-   Gap +5 from 9 disagreements. Chance alone gives a gap this big 18% of the time.
-   Could easily be luck. Run more trials or add cases before believing it.
-
-   Only B passed refund-partial, refund-no-id, ...
+81% to 92%  (+11.11 percentage points) over 12 paired cases
+4 improved, 1 regressed, 7 unchanged
+Improved: review-1, review-2, review-7, review-11
+Regressed: review-5
 ```
 
-Cases both runs agree on can't explain the difference, so only the disagreements are counted. If the change did nothing, each disagreement is a coin toss between A and B. The chance is how often coin tosses alone give a gap at least this big. Under 5%, luck alone rarely gives a gap this big, so the report calls it probably real.
+A rough 95% interval uses the spread of paired changes when there are at least 30 pairs, 10 changed rates and nonconstant differences. These are display safeguards, not guarantees. If multiple cases share a group, the CLI omits the independent-case interval and p-value. Use independent groups for inference. The legacy majority fields in JSON still describe individual cases.
 
-With several trials, each case counts by its majority. A tie (say 2 of 4) is left out, so use an odd number of trials; a broken trial can still leave a tie. And small tests can never pass: even 5 of 5 disagreements going one way happens by chance 6% of the time, so you need at least 6 disagreements, and the report says so when you have fewer.
+With **one trial per case**, the exact two-sided McNemar test asks how often independent fair coin tosses would split at least as unevenly as the wins and losses if the prompts were equally accurate. Seven wins and two losses give p = 18%. A small p-value from a single planned comparison isn't a release decision. Picking the highest of many scores makes that comparison exploratory.
 
 To compare prompts or models in one run, use `variants` instead of `task`. The first is the baseline and the rest are compared against it:
 
@@ -174,17 +186,20 @@ agentevals run [files or folders...]   run and save every run
   -l, --label <name>     name the run to compare it later
   -t, --trials <n>       trials per case
   -c, --concurrency <n>  trials at once (default 5)
-  -s, --split <split>    train or test only
+  -s, --split <split>    train, validation, test or all
+      --hypothesis <text>  what the change should improve
+      --cost-usd <amount>  reported total for one eval and variant
   -g, --grep <text>      evals or cases by name, id or tag
       --json             JSON instead of the report
       --no-save
-agentevals compare [a] [b]      by file, label or variant (default: the last two runs)
+agentevals compare [a] [b]      by file, label or variant (default: same eval, variant and split)
+agentevals history [-e name] [-s split] [--json]
 agentevals regrade [run]
 agentevals check-judge [run] [--times n]
 agentevals init
 ```
 
-`run` exits with 1 when a run fails: too many broken trials, a failed gate, or a score below `minScore`. Runs are saved in `.agentevals/runs`, so add that to `.gitignore` or keep it to track history.
+`run` exits with 1 when a run fails: too many broken trials, a failed gate, or a score below `minScore`. Runs are saved in `.agentevals/runs`, so keep them out of source control. The tuning agent can read raw cases and outputs if given filesystem access. Store final tests and their runs separately when you need enforced isolation.
 
 ## Config
 
@@ -211,11 +226,11 @@ import { runEval, summarize, compareRuns, saveRun } from 'agentevals.dev'
 
 const [before, after] = await runEval(myEval) // one run per variant
 const { all } = compareRuns(before, after)
-if (!all.probablyReal) console.log(`Gap ${all.gap} could be luck (${Math.round(all.chance * 100)}%)`)
+console.log(all.rates) // paired means, delta, improved, regressed, skipped, optional interval
 console.log(summarize(after).all) // { cases, score, low, high, flaky }
 ```
 
-The stats are exported too: `luckCheck(onlyA, onlyB, cutoff?)` (its `needed` is the fewest disagreements that could ever pass), `scoreRange(passRates, totalTrials?)` (pass the total trial count when cases had several), and `splitOf(id, holdout)`.
+The stats are exported too: `luckCheck(onlyA, onlyB, cutoff?)` (its `needed` is the fewest disagreements that could ever pass), `scoreRange(passRates, totalTrials?)` (pass the total trial count when cases had several), and `splitOf(id, holdout, validation?)`. The original majority-based counts, `gap`, `chance` and `probablyReal` remain available for compatibility. For repeated trials use `rates` instead. `history(runs)` returns a per-split timeline.
 
 ## Agent skill
 

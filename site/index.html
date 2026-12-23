@@ -4,16 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>agentevals: did your AI get better, or just lucky?</title>
-<meta name="description" content="An interactive explanation of agentevals, a TypeScript library that tells you whether a change to your AI really helped or you just got lucky.">
+<meta name="description" content="Compare prompts case by case and see how much scores can change by chance with agentevals, a TypeScript library for testing AI features.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <!--
   agentevals.dev home page. Plain HTML and JS, no build step.
-  Fixed numbers and terminal lines are copied from real runs of the examples:
-  examples/prompts.eval.ts, support-agent, broken-trials, safety, and
-  media/demo/thirty-reviews.eval.ts. The "try it" buttons draw random answers at the
-  same accuracies as the stand-in model in examples/prompts.eval.ts, and use the same luck
-  check as src/stats.ts.
+  Fixed runs come from examples/prompts.eval.ts, support-agent, broken-trials and safety.
+  The interactive reruns are simulated. The separate one-try comparison uses the
+  same exact two-sided test as src/stats.ts.
 -->
 <style>
   :root {
@@ -53,6 +51,7 @@
   .sq.ok { background: var(--ok); } .sq.bad { background: var(--bad); color: #111; }
   .sq.broken { background: repeating-linear-gradient(45deg, var(--same) 0 5px, transparent 5px 10px); border: 1px dashed var(--muted); color: var(--fg); }
   .legend { font-size: 14px; color: var(--muted); margin-top: 10px; }
+  .changes { display: flex; flex-wrap: wrap; gap: 4px 12px; }
   .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
   .tries { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; margin-top: 14px; }
   .pill { border-radius: 10px; padding: 8px 14px; font-size: 15px; font-weight: 600; color: #fff; background: var(--ok); }
@@ -63,6 +62,8 @@
   .scores { display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-end; margin: 8px 0 16px; }
   .scores small { display: block; font-size: 14px; color: var(--muted); font-weight: 500; margin-bottom: 6px; }
   .lineup { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; align-items: center; font-size: 14px; color: var(--muted); }
+  .lineup .sq { font-size: 14px; }
+  .lineup .sq:not(.ok):not(.bad) { background: var(--line); color: var(--fg); }
   .verdict { font-size: 20px; font-weight: 700; margin: 12px 0 4px; }
   .verdict.real { color: var(--okText); } .verdict.luck { color: var(--badText); }
   .tally { font-size: 15px; color: var(--muted); }
@@ -86,14 +87,14 @@
 
 <header>
   <h1>Did your AI get better, or just lucky?</h1>
-  <p class="lede">agentevals is a small TypeScript library for testing AI features. It tells you whether a change really helped, which cases only work sometimes, and which rules your AI must never break. This page shows how, with buttons you can press.</p>
+  <p class="lede">agentevals is a small TypeScript library for testing AI features. Compare two prompts case by case, find answers that change between tries, and check rules that must pass every time.</p>
   <div class="term" style="display:inline-block">npm install -D agentevals.dev</div>
 </header>
 
 <section aria-labelledby="s1">
   <div class="part">Part 1 · Better, or lucky?</div>
-  <h2 id="s1">AI doesn't answer the same way twice</h2>
-  <p>Say your AI reads customer reviews and tags each one as positive, negative or neutral. Ask it about the same review a few times.</p>
+  <h2 id="s1">What if you ask the same question twice?</h2>
+  <p>Say your AI reads customer reviews and tags each one as positive, negative or neutral. Try the same review a few times in this simulation.</p>
   <div class="card">
     <p class="review">"Arrived broken and support never answered."</p>
     <p style="margin:0;font-size:15px;color:var(--muted)">The right tag is <b>negative</b>.</p>
@@ -101,7 +102,7 @@
     <div class="tries" id="askTries" aria-live="polite"></div>
     <p class="tally" id="askTally" style="margin:8px 0 0"></p>
   </div>
-  <p>Most of the time it says negative. Sometimes it says neutral. Nothing changed between tries. That's how language models work, and it means <b>any score you measure is partly luck</b>.</p>
+  <p>Most of the time it says negative. Sometimes it says neutral. If you only asked once, you wouldn't know how often it gets this review right.</p>
 </section>
 
 <section aria-labelledby="s2">
@@ -110,7 +111,7 @@
   <div class="card">
     <div class="grid" id="scoreGrid" role="img" aria-label="36 answers: one column per review, one row per try. Blue is right, orange is wrong." style="grid-template-columns:repeat(12,minmax(0,1fr))"></div>
     <div class="legend"><span class="dot" style="background:var(--ok)"></span>right <span class="dot" style="background:var(--bad);margin-left:12px"></span>wrong · one column per review, one row per try</div>
-    <div class="scores"><div><small>Score</small><span class="big" id="scoreBig">81%</span></div><div class="tally" id="scoreNote" style="padding-bottom:6px">29 of 36 answers right. This is a real run.</div></div>
+    <div class="scores"><div><small>Score</small><span class="big" id="scoreBig">81%</span></div><div class="tally" id="scoreNote" style="padding-bottom:6px">29 of 36 answers right in the example run.</div></div>
     <div class="controls"><button id="rerunBtn">Run the same test again</button></div>
     <p class="tally" id="rerunHistory" style="margin:10px 0 0" aria-live="polite"></p>
   </div>
@@ -119,30 +120,30 @@
 
 <section aria-labelledby="s3">
   <h2 id="s3">You change the prompt. 81% → 92%. Ship it?</h2>
-  <p>Here are two real runs: the old prompt, and a new prompt that adds a few examples.</p>
+  <p>Here are two saved runs of the sample classifier, with and without examples in the prompt. Both ran 3 times on each of the same 12 reviews.</p>
   <div class="card">
     <div class="scores"><div><small>Old prompt</small><span class="big">81%</span></div><div><small>New prompt</small><span class="big" style="color:var(--okText)">92%</span></div></div>
-    <div class="why"><b>Why care:</b> guess wrong and you ship a change that did nothing, or throw away one that really worked. Every decision after that rests on noise.</div>
-    <p style="margin-top:20px">agentevals doesn't compare the two totals. It lines the prompts up review by review, counting a review as passed when it got most of its tries right:</p>
-    <div class="lineup"><span>Old prompt</span><div class="grid" id="lineOld" role="img" aria-label="Old prompt: review 11 wrong, the other 11 reviews the same as the new prompt." style="grid-template-columns:repeat(12,minmax(0,1fr))"></div><span>New prompt</span><div class="grid" id="lineNew" role="img" aria-label="New prompt: review 11 right, the other 11 reviews the same as the old prompt." style="grid-template-columns:repeat(12,minmax(0,1fr))"></div></div>
-    <div class="legend"><span class="dot" style="background:var(--same)"></span>both prompts got it right <span class="dot" style="background:var(--ok);margin-left:12px"></span>right <span class="dot" style="background:var(--bad);margin-left:12px"></span>wrong</div>
-    <div class="why works"><b>Why it works:</b> a review both prompts get right, or both get wrong, can't tell you which prompt is better. Only the reviews where they disagree can. Here that's just one review: number 11.</div>
+    <p>Each column is one review. The numbers tell you how many of the 3 tries each prompt got right.</p>
+    <div class="lineup"><span>Old prompt</span><div class="grid" id="lineOld" role="img" aria-label="Old prompt, correct out of 3 by review: 2, 2, 3, 2, 3, 3, 2, 3, 2, 3, 1, 3." style="grid-template-columns:repeat(12,minmax(0,1fr))"></div><span>New prompt</span><div class="grid" id="lineNew" role="img" aria-label="New prompt, correct out of 3 by review: 3, 3, 3, 2, 2, 3, 3, 3, 2, 3, 3, 3." style="grid-template-columns:repeat(12,minmax(0,1fr))"></div></div>
+    <div class="legend changes"><span><span class="dot" style="background:var(--ok)"></span>improved</span><span><span class="dot" style="background:var(--bad)"></span>got worse</span><span><span class="dot" style="background:var(--line)"></span>unchanged</span></div>
+    <div class="why"><b>Look at review 5.</b> The old prompt got it right 3 times out of 3. The new one got it right twice. A majority vote would call both a pass.</div>
+    <div class="why works">agentevals compares the <b>pass rate on each review</b>. The new prompt did better on 4 reviews, worse on 1 and the same on 7. Review 11 went from 1 out of 3 to 3 out of 3.</div>
   </div>
+  <p>So half the gain came from one review: "Great, another charger that dies in a week." Before shipping, I'd try a few more sarcastic reviews to see if the examples helped.</p>
 </section>
 
 <section aria-labelledby="s4">
-  <h2 id="s4">Each disagreement is a coin toss</h2>
-  <p>If the new prompt were no better at all, each review they disagree on would be a coin toss: heads the new prompt wins it, tails the old one does. agentevals asks how often fair coins would come out at least as lopsided as what you saw.</p>
+  <h2 id="s4">What if you only run each prompt once?</h2>
+  <p>For this next example, take a fresh sample of independent reviews and give each prompt <b>one try per review</b>. On the reviews where only one prompt gets the tag right, which one wins?</p>
+  <p>If the prompts are equally accurate, each win is like a fair coin toss. How often would either side get a lead at least as big as the one you saw? That probability is the <b>p-value</b> from the exact two-sided McNemar test.</p>
   <div class="card">
-    <p><b>1 disagreement, and the new prompt won it.</b> One coin landing heads happens all the time.</p>
-    <div class="term">Gap +1 from 1 disagreement. Chance alone gives a gap this big 100% of the time.
-<span class="y">Could easily be luck.</span> Too few disagreements to ever tell: even 1 of 1 going one way happens by chance. Add cases until at least 6 disagree.</div>
-    <p style="margin-top:20px"><b>30 reviews, 8 disagreements, and the new prompt won all 8.</b> By luck alone, 8 coins all landing the same way happens less than 1 time in 100. So it's very unlikely to be luck.</p>
-    <div class="term">Gap +8 from 8 disagreements. Chance alone gives a gap this big 1% of the time.
-<span class="g">Probably a real difference.</span></div>
+    <p><b>The prompts disagree once.</b> Either way the coin lands, someone wins by one.</p>
+    <div class="term">1 win, 0 losses   <span class="y">p = 100%</span></div>
+    <p style="margin-top:20px"><b>The prompts disagree 8 times and the new one wins all 8.</b> Only 2 of the 256 possible results give either side a clean sweep: all heads or all tails.</p>
+    <div class="term">8 wins, 0 losses   <span class="g">p = 0.781%</span></div>
   </div>
   <h2 style="margin-top:48px">Try to fool it</h2>
-  <p>Pick how good the new prompt really is and how many reviews you test on. Then run both prompts and see what agentevals concludes. In this simulator the old prompt gets each answer right 70% of the time; "a bit better" means 80%, "much better" 90%. Run it many times: a fair test should almost never call a useless change "real", and should catch a real one once you have enough reviews.</p>
+  <p>In this simulation the old prompt gets each answer right 70% of the time. Pick 70%, 80% or 90% for the new one. Each run gives both prompts one try per review. How often does the p-value fall below 5% when the two prompts are equally good? What if you make one much better?</p>
   <div class="card">
     <p style="margin:0 0 8px;font-weight:600">The new prompt is really:</p>
     <div class="seg" role="group" aria-label="How good the new prompt really is" id="truthSeg">
@@ -262,11 +263,12 @@ $('askReset').onclick = () => { asks = []; $('askTries').innerHTML = ''; $('askT
 // Real per-try results of examples/prompts.eval.ts, review 1 to 12 (1 = right).
 const oldRun = [[1,1,0],[0,1,1],[1,1,1],[1,1,0],[1,1,1],[1,1,1],[1,1,0],[1,1,1],[1,0,1],[1,1,1],[0,0,1],[1,1,1]]
 const newRun = [[1,1,1],[1,1,1],[1,1,1],[1,0,1],[0,1,1],[1,1,1],[1,1,1],[1,1,1],[1,0,1],[1,1,1],[1,1,1],[1,1,1]]
-// The example's hard reviews (4, 5, 11) are 40 points harder for both prompts.
+// The sample classifier falls back to "neutral", so reviews 3, 8, 10 and 12 always pass.
+const neutral = new Set([2, 7, 9, 11])
 const hard = new Set([3, 4, 10])
-const simulate = (accuracy, reviews = 12) => Array.from({ length: reviews }, (_, i) =>
-  [0, 1, 2].map(() => (Math.random() < (hard.has(i % 12) ? accuracy - 0.4 : accuracy) ? 1 : 0)))
-const scoreOf = (run) => run.reduce((s, t) => s + t.reduce((a, b) => a + b, 0) / t.length, 0) / run.length
+const simulate = (accuracy) => oldRun.map((tries, i) =>
+  tries.map(() => neutral.has(i) || Math.random() < (hard.has(i) ? accuracy - 0.4 : accuracy) ? 1 : 0))
+const correct = (tries) => tries.reduce((a, b) => a + b, 0)
 
 function drawScoreGrid(run, animate) {
   const g = $('scoreGrid'); g.innerHTML = ''
@@ -281,23 +283,23 @@ const history = ['81%']
 $('rerunBtn').onclick = () => {
   const run = simulate(0.85)
   drawScoreGrid(run, true)
-  const right = run.flat().reduce((a, b) => a + b, 0)
-  $('scoreBig').textContent = pct(scoreOf(run))
+  const right = correct(run.flat())
+  const score = pct(right / 36)
+  $('scoreBig').textContent = score
   $('scoreNote').textContent = `${right} of 36 answers right. Nothing changed but luck.`
-  history.push(pct(scoreOf(run))); if (history.length > 12) history.splice(1, 1)
+  history.push(score); if (history.length > 12) history.splice(1, 1)
   $('rerunHistory').textContent = 'Scores so far: ' + history.join(', ')
 }
 
 // ---- Part 1: line the two prompts up, review by review.
-const majority = (tries) => tries.reduce((a, b) => a + b, 0) * 2 > tries.length
 oldRun.forEach((tries, i) => {
-  const a = majority(tries), b = majority(newRun[i]), same = a === b
-  $('lineOld').append(sq(same ? '' : a ? 'ok' : 'bad', same ? '' : String(i + 1)))
-  $('lineNew').append(sq(same ? '' : b ? 'ok' : 'bad', same ? '' : String(i + 1)))
+  const a = correct(tries), b = correct(newRun[i])
+  $('lineOld').append(sq('', a))
+  $('lineNew').append(sq(b > a ? 'ok' : b < a ? 'bad' : '', b))
 })
 
-// ---- The luck check: the same exact test as src/stats.ts.
-function luckCheck(onlyA, onlyB, cutoff = 0.05) {
+// ---- One try per review, at most 100 reviews. Sum the exact two-sided binomial tails.
+function luckCheck(onlyA, onlyB) {
   const n = onlyA + onlyB, gap = Math.abs(onlyA - onlyB)
   let chanceOfSplit = 0.5 ** n, total = 0
   for (let k = 0; k <= n; k++) {
@@ -305,18 +307,18 @@ function luckCheck(onlyA, onlyB, cutoff = 0.05) {
     chanceOfSplit = (chanceOfSplit * (n - k)) / (k + 1)
   }
   const chance = n === 0 ? 1 : Math.min(1, total)
-  return { n, gap: onlyB - onlyA, chance, real: chance < cutoff, needed: Math.floor(1 - Math.log2(cutoff)) + 1 }
+  return { n, gap: onlyB - onlyA, chance, belowCutoff: chance < 0.05 }
 }
 function compare(a, b) {
   let onlyA = 0, onlyB = 0
-  a.forEach((t, i) => { const x = majority(t), y = majority(b[i]); if (x && !y) onlyA++; if (y && !x) onlyB++ })
+  a.forEach((x, i) => { if (x && !b[i]) onlyA++; if (!x && b[i]) onlyB++ })
   return { onlyA, onlyB, ...luckCheck(onlyA, onlyB) }
 }
 
 const truth = seg('truthSeg', () => { $('simOut').innerHTML = '' })
 const size = seg('sizeSeg', () => { $('simOut').innerHTML = '' })
 const truthWord = { '0.7': 'no better', '0.8': 'a bit better', '0.9': 'much better' }
-const plain = (acc, n) => Array.from({ length: n }, () => [0, 1, 2].map(() => (Math.random() < acc ? 1 : 0)))
+const plain = (acc, n) => Array.from({ length: n }, () => Math.random() < acc ? 1 : 0)
 function runPair() {
   const n = +size()
   return { a: plain(0.7, n), b: plain(+truth(), n) }
@@ -327,40 +329,31 @@ $('simBtn').onclick = () => {
   line.className = 'grid'; line.setAttribute('role', 'img')
   line.setAttribute('aria-label', `${c.n} of ${a.length} reviews disagree: the new prompt won ${c.onlyB}, the old prompt won ${c.onlyA}.`)
   line.style.cssText = `grid-template-columns:repeat(${Math.min(a.length, 25)},minmax(0,1fr));margin-top:20px`
-  a.forEach((x, i) => { const p = majority(x), q = majority(b[i]); line.append(sq(p === q ? '' : q ? 'ok' : 'bad')) })
-  // The same wording and branches as the CLI's compare report (src/report.ts).
+  a.forEach((x, i) => line.append(sq(x === b[i] ? '' : b[i] ? 'ok' : 'bad')))
   const sign = c.gap > 0 ? '+' + c.gap : String(c.gap)
-  const term = c.n === 0
-    ? 'The runs agree on every case.'
-    : `Gap ${sign} from ${c.n} disagreement${c.n === 1 ? '' : 's'}. Chance alone gives a gap this big ${pct(c.chance)} of the time.
-${c.real ? '<span class="g">Probably a real difference.</span>' : c.n < c.needed ? `<span class="y">Could easily be luck.</span> Too few disagreements to ever tell: even ${c.n} of ${c.n} going one way happens by chance. Add cases until at least ${c.needed} disagree.` : '<span class="y">Could easily be luck.</span> Run more trials or add cases before believing it.'}`
-  const tiny = c.n > 0 && c.chance < 0.005 ? ' (0% here is rounded: it means under 1 in 200, not impossible.)' : ''
-  const note = c.n === 0 ? 'No review came out differently, so there is nothing to tell the prompts apart.'
-    : c.real ? (t === '0.7' ? 'This is the rare false alarm: under 1 run in 20.' : 'agentevals caught the real improvement.')
-    : t === '0.7' ? 'Right call: there was nothing to find.'
-    : size() !== '100' ? 'It holds off until there is enough evidence. Try more reviews.'
-    : t === '0.8' ? 'It holds off until there is enough evidence. A small gain needs even more reviews.'
-    : 'An unlucky run: this misses about 1 time in 100. Run it again.'
+  const p = c.chance < 0.0001 ? 'p &lt; 0.01%' : 'p = ' + Number((c.chance * 100).toPrecision(3)) + '%'
+  const note = c.n === 0 ? 'The prompts got exactly the same reviews right.'
+    : c.belowCutoff ? (t === '0.7' ? 'This is a false alarm.' : c.gap > 0 ? 'The new prompt won this run.' : 'The old prompt won this run despite having worse odds.')
+    : t === '0.7' ? 'Try giving the new prompt better odds.'
+    : 'The improvement was hard to spot in this sample. Try another run.'
   $('simOut').innerHTML = `
-    <div class="scores" style="margin-top:20px"><div><small>Old prompt (A)</small><span class="big">${pct(scoreOf(a))}</span></div><div><small>New prompt (B)</small><span class="big">${pct(scoreOf(b))}</span></div></div>`
+    <div class="scores" style="margin-top:20px"><div><small>Old prompt (A)</small><span class="big">${pct(correct(a) / a.length)}</span></div><div><small>New prompt (B)</small><span class="big">${pct(correct(b) / b.length)}</span></div></div>`
   $('simOut').append(line)
   $('simOut').insertAdjacentHTML('beforeend', `
     <div class="legend"><span class="dot" style="background:var(--same)"></span>prompts agree <span class="dot" style="background:var(--ok);margin-left:12px"></span>only the new prompt got it right <span class="dot" style="background:var(--bad);margin-left:12px"></span>only the old prompt did</div>
-    <div class="term">Only A passed ${c.onlyA}   only B passed ${c.onlyB}
-${term}</div>
-    <p class="tally">The new prompt was really <b>${truthWord[t]}</b>. ${note}${tiny}</p>`)
+    <div class="term">Only A: ${c.onlyA}   Only B: ${c.onlyB}
+Gap ${sign}   <span class="${c.belowCutoff ? 'g' : 'y'}">${p}</span></div>
+    <p class="tally">The new prompt was really <b>${truthWord[t]}</b>. ${note}</p>`)
 }
 $('sim20Btn').onclick = () => {
-  let real = 0
-  for (let i = 0; i < 20; i++) { const { a, b } = runPair(); if (compare(a, b).real) real++ }
+  let below = 0
+  for (let i = 0; i < 20; i++) { const { a, b } = runPair(); if (compare(a, b).belowCutoff) below++ }
   const t = truthWord[truth()]
   const note = t === 'no better'
-    ? (real <= 1 ? 'Right: a useless change should almost never be called real.' : 'More false alarms than usual. Each happens under 1 run in 20, so this was bad luck.')
-    : real >= 16 ? 'With enough reviews, a real improvement shows up nearly every time.'
-    : size() !== '100' ? 'Not enough reviews to be sure yet. Try 100.'
-    : t === 'a bit better' ? 'A small gain needs even more than 100 reviews to show up every time.'
-    : 'Unusually unlucky. Run it again.'
-  $('simOut').innerHTML = `<p class="verdict" style="margin-top:20px">Said "probably a real difference" in ${real} of 20 runs.</p>
+    ? 'Both prompts had the same odds, so any result below 5% was a false alarm.'
+    : size() !== '100' ? 'Try 100 reviews and see how often you spot a difference.'
+    : 'Try 12 reviews and see how often you spot the same difference.'
+  $('simOut').innerHTML = `<p class="verdict" style="margin-top:20px">The p-value fell below 5% in ${below} of 20 runs.</p>
     <p class="tally">The new prompt was really <b>${t}</b>, tested on ${size()} reviews. ${note}</p>`
 }
 
