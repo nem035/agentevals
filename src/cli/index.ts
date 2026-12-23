@@ -8,7 +8,8 @@ import { summarize } from '../summary.js'
 import { compareRuns } from '../compare.js'
 import { regradeRun, checkJudge } from '../regrade.js'
 import { DEFAULT_OUT_DIR, findRun, listRuns, saveRun } from '../store.js'
-import { formatComparison, formatJudgeCheck, formatRun } from '../report.js'
+import { formatComparison, formatHistory, formatJudgeCheck, formatRun } from '../report.js'
+import { history } from '../history.js'
 import type { Config, RunRecord, Split } from '../types.js'
 import { baseDirOf, findEvalFiles, loadConfig, loadEvals } from './load.js'
 import { INIT_CASES, INIT_CONFIG, INIT_EVAL } from './init.js'
@@ -23,7 +24,9 @@ program
   .option('-l, --label <label>', 'name this run, e.g. "new-prompt", to compare it later')
   .option('-t, --trials <n>', 'trials per case', toInt)
   .option('-c, --concurrency <n>', 'trials running at once', toInt)
-  .option('-s, --split <split>', 'run only the "train" or "test" cases', 'all')
+  .option('-s, --split <split>', 'train, validation, test or all (default: train with validation, otherwise all)')
+  .option('--hypothesis <text>', 'what this change should improve')
+  .option('--cost-usd <amount>', 'record the total cost of one run, in USD', toCost)
   .option('-g, --grep <text>', 'only evals or cases whose name, id or tags contain this text')
   .option('--json', 'print JSON instead of the report')
   .option('--no-save', 'do not save the run')
@@ -31,14 +34,22 @@ program
     const config = await loadConfig()
     const evals = await loadEvals(await findEvalFiles(files, config))
     if (!evals.length) return fail('No evals found. Create one with `agentevals init`.')
+    if (o.costUsd !== undefined && (evals.length !== 1 || Object.keys(evals[0].def.variants ?? {}).length > 1)) {
+      return fail('Specify a cost only for a single eval with one variant.')
+    }
     const grep = (o.grep as string | undefined)?.toLowerCase()
     const outDir = config.outDir ?? DEFAULT_OUT_DIR
     let ok = true
+    let measured = false
     const json: unknown[] = []
     for (const { def, file } of evals) {
       const nameMatches = !grep || def.name.toLowerCase().includes(grep)
-      const runs = await runEval(def, {
+      const runs = await runEval({
+        ...def, validation: def.validation ?? config.validation, holdout: def.holdout ?? config.holdout,
+      }, {
         label: o.label,
+        hypothesis: o.hypothesis,
+        costUsd: o.costUsd,
         trials: o.trials,
         concurrency: o.concurrency ?? config.concurrency,
         split: o.split as Split | 'all',
@@ -49,8 +60,9 @@ program
         onTrial: progress(),
       })
       clearProgress()
+      if (!runs[0]?.cases.length) continue
+      measured = true
       for (const run of runs) {
-        if (!run.cases.length) continue
         const summary = summarize(run)
         ok &&= summary.ok
         const saved = o.save ? await saveRun(run, outDir) : undefined
@@ -61,14 +73,29 @@ program
         for (const other of runs.slice(1)) console.log(formatComparison(compareRuns(runs[0], other)))
       }
     }
+    if (!measured) return fail('No cases matched. Check your split sizes and filters.')
     if (o.json) console.log(JSON.stringify(json, null, 2))
     console.log('')
     process.exitCode = ok ? 0 : 1
   })
 
 program
+  .command('history')
+  .description('Review saved experiments against the previous run of each eval, variant and split')
+  .option('-e, --eval <name>', 'only runs of this eval')
+  .option('-s, --split <split>', 'only train, validation or test results')
+  .option('--json', 'print JSON')
+  .action(async (o) => {
+    const config = await loadConfig()
+    const runs = (await listRuns(config.outDir)).map((r) => r.run).filter((r) => !o.eval || r.eval === o.eval)
+    const rows = history(runs).filter((r) => !o.split || r.split === o.split)
+    if (!rows.length) return fail('No matching saved runs.')
+    console.log(o.json ? JSON.stringify(rows, null, 2) : formatHistory(rows))
+  })
+
+program
   .command('compare')
-  .description('Compare two saved runs case by case, with the luck check')
+  .description('Compare saved runs by pass rate on matching cases')
   .argument('[a]', 'run A: file, label or variant (default: the run before B)')
   .argument('[b]', 'run B: file, label or variant (default: the newest run)')
   .option('-e, --eval <name>', 'only runs of this eval')
@@ -80,14 +107,16 @@ program
     let a
     if (aRef) a = await findRun(aRef, outDir, o.eval ?? b.run.eval)
     else {
+      const splits = (r: RunRecord) => [...new Set(r.cases.map((c) => c.split))].sort().join(',')
       const earlier = (await listRuns(outDir)).filter(
-        (r) => r.run.eval === b.run.eval && r.run.variant === b.run.variant && r.run.startedAt < b.run.startedAt,
+        (r) => r.run.eval === b.run.eval && r.run.variant === b.run.variant && r.run.startedAt < b.run.startedAt && splits(r.run) === splits(b.run),
       )
       a = earlier.at(-1)
-      if (!a) return fail(`Only one saved run of "${b.run.eval}". Run it again, or name two runs.`)
+      if (!a) return fail(`No earlier run of "${b.run.eval}" for the same variant and split. Run again or name two runs.`)
     }
     const cmp = compareRuns(a.run, b.run)
     console.log(o.json ? JSON.stringify(cmp, null, 2) : formatComparison(cmp) + '\n')
+    if (!cmp.all.rates.cases) process.exitCode = 1
   })
 
 program
@@ -143,6 +172,12 @@ async function evalNamed(name: string, config: Config) {
   const hit = evals.find((e) => e.def.name === name)
   if (!hit) throw new Error(`No eval named "${name}" in this project`)
   return hit.def
+}
+
+function toCost(v: string): number {
+  const cost = Number(v)
+  if (!v.trim() || !Number.isFinite(cost) || cost < 0) throw new Error('Expected a non-negative cost in USD.')
+  return cost
 }
 
 function toInt(v: string): number {

@@ -4,21 +4,25 @@ import { scoreRange } from './stats.js'
 export function summarizeCase(c: CaseRecord): CaseSummary {
   const ran = c.trials.filter((t) => t.status !== 'broken').length
   const passed = c.trials.filter((t) => t.status === 'pass').length
-  return { id: c.id, split: c.split, ran, passed, broken: c.trials.length - ran, passRate: ran ? passed / ran : undefined }
+  return { id: c.id, group: c.group, split: c.split, ran, passed, broken: c.trials.length - ran, passRate: ran ? passed / ran : undefined }
 }
 
 export function scoreOf(cases: readonly CaseSummary[]): ScoreSummary {
   const measured = cases.filter((c) => c.passRate !== undefined)
+  const flaky = measured.filter((c) => c.passRate! > 0 && c.passRate! < 1)
   const range = scoreRange(
     measured.map((c) => c.passRate as number),
     measured.reduce((n, c) => n + c.ran, 0),
   )
+  const groups = measured.flatMap((c) => c.group ? [c.group] : [])
+  const clustered = new Set(groups).size < groups.length
   return {
     cases: measured.length,
     score: range?.score,
-    low: range?.low,
-    high: range?.high,
-    flaky: measured.filter((c) => (c.passRate as number) > 0 && (c.passRate as number) < 1).map((c) => c.id),
+    low: clustered ? undefined : range?.low,
+    high: clustered ? undefined : range?.high,
+    flaky: flaky.filter((c) => c.split === 'train').map((c) => c.id),
+    flakyCount: flaky.length,
   }
 }
 
@@ -31,9 +35,10 @@ export function summarize(run: RunRecord): RunSummary {
   const broken = trials.filter((t) => t.status === 'broken').length
 
   const all = scoreOf(cases)
-  const hasHoldout = run.cases.some((c) => c.split === 'test') && run.cases.some((c) => c.split === 'train')
-  const train = hasHoldout ? scoreOf(cases.filter((c) => c.split === 'train')) : undefined
-  const test = hasHoldout ? scoreOf(cases.filter((c) => c.split === 'test')) : undefined
+  const splitScore = (split: CaseSummary['split']) => {
+    const subset = cases.filter((c) => c.split === split)
+    return subset.length ? scoreOf(subset) : undefined
+  }
 
   const problems: string[] = []
   // A gate fails on any broken trial (below), so the share limit only applies to scored evals.
@@ -64,8 +69,9 @@ export function summarize(run: RunRecord): RunSummary {
       byReason,
     },
     all,
-    train,
-    test,
+    train: cases.some((c) => c.split !== 'train') ? splitScore('train') : undefined,
+    validation: splitScore('validation'),
+    test: splitScore('test'),
     problems,
     ok: problems.length === 0,
   }

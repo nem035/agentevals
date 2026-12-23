@@ -18,11 +18,11 @@ export async function regradeRun(run: RunRecord, def: EvalDefinition, judgeModel
         continue
       }
       const done = (r: Omit<TrialRecord, 'trial' | 'durationMs'>): TrialRecord => ({ trial: t.trial, durationMs: t.durationMs, ...r })
-      trials.push(await gradeOutput(t.output, def.graders, { id: c.id, input: c.input, expected: c.expected, tags: c.tags }, ctx, done))
+      trials.push(await gradeOutput(t.output, def.graders, { id: c.id, group: c.group, input: c.input, expected: c.expected, tags: c.tags }, ctx, done))
     }
     cases.push({ ...c, trials })
   }
-  return { ...run, label: `${run.label ?? 'run'}+regraded`, startedAt: new Date().toISOString(), cases }
+  return { ...run, hypothesis: undefined, costUsd: undefined, label: `${run.label ?? 'run'}+regraded`, startedAt: new Date().toISOString(), cases }
 }
 
 export interface JudgeFlip {
@@ -50,7 +50,7 @@ export async function checkJudge(
   const flips: JudgeFlip[] = []
   let checked = 0
   for (const c of run.cases) {
-    const testCase = { id: c.id, input: c.input, expected: c.expected, tags: c.tags }
+    const testCase = { id: c.id, group: c.group, input: c.input, expected: c.expected, tags: c.tags }
     for (const t of c.trials) {
       if (t.status === 'broken' || t.output === undefined) continue
       for (const g of judges) {
@@ -64,7 +64,7 @@ export async function checkJudge(
           }
         }
         checked++
-        if (new Set(verdicts).size > 1) flips.push({ caseId: c.id, trial: t.trial, grader: g.name, verdicts })
+        if (new Set(verdicts).size > 1) flips.push({ caseId: c.split === 'train' ? c.id : `[${c.split}]`, trial: t.trial, grader: g.name, verdicts })
       }
     }
   }

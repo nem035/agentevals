@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defineEval, fail } from './define.js'
+import { defineConfig, defineEval, fail } from './define.js'
 import { grader } from './graders.js'
 import { runEval } from './run.js'
 import { splitOf } from './split.js'
@@ -93,19 +93,73 @@ describe('runEval', () => {
       variants: { old: () => 'no', new: (i: string) => i },
       graders: [isYes],
     })
-    const runs = await runEval(def)
+    const metadata = { hypothesis: 'Echoing the input should improve the score', costUsd: 0.25 }
+    const runs = await runEval(def, { ...metadata, trials: 2 })
     expect(runs.map((r) => r.variant)).toEqual(['old', 'new'])
     expect(runs.map((r) => summarize(r).all.score)).toEqual([0, 0.5])
+    for (const run of runs) expect(run).toMatchObject(metadata)
   })
 
   it('splits cases by a stable hash and can run one split', async () => {
     const cases = Array.from({ length: 40 }, (_, i) => ({ id: `c${i}`, input: 'yes' }))
     const def = defineEval({ name: 'holdout', cases, task: (i: string) => i, graders: [isYes], holdout: 0.3 })
     const [all] = await runEval(def)
+    expect(all.cases).toHaveLength(cases.length)
+    expect(all.options).not.toHaveProperty('validation')
+    expect(all).not.toHaveProperty('costUsd')
     for (const c of all.cases) expect(c.split).toBe(splitOf(c.id, 0.3))
     const [trainOnly] = await runEval(def, { split: 'train' })
     expect(trainOnly.cases.every((c) => c.split === 'train')).toBe(true)
     expect(summarize(all).test).toBeDefined()
+  })
+
+  it('defaults to training when validation is configured and keeps threads together', async () => {
+    const cases = [
+      { id: 'case-1', group: 'a', input: 'yes' },
+      { id: 'a', group: 'b', input: 'yes' },
+      { id: 'c', group: 'b', input: 'yes' },
+      { id: 'email-72', input: 'yes' },
+    ]
+    const def = defineEval({ name: 'threads', cases, task: () => 'yes', graders: [isYes], holdout: 0.2, validation: 0.2 })
+    const [train] = await runEval(def)
+    expect(train.options).toMatchObject({ holdout: 0.2, validation: 0.2 })
+    expect(train.cases).toMatchObject([{ id: 'case-1', group: 'a', split: 'train' }])
+    const [validation] = await runEval(def, { split: 'validation' })
+    expect(validation.cases).toMatchObject([
+      { id: 'a', group: 'b', split: 'validation' },
+      { id: 'c', group: 'b', split: 'validation' },
+    ])
+    const [test] = await runEval(def, { split: 'test' })
+    expect(test.cases).toMatchObject([{ id: 'email-72', split: 'test' }])
+    const [all] = await runEval(def, { split: 'all' })
+    expect(all.cases).toHaveLength(cases.length)
+  })
+
+  it('allows validation alone and returns no cases for absent splits in mixed suites', async () => {
+    const def = defineEval({ name: 'mixed', cases: [{ id: 'b', input: 'yes' }], task: () => 'yes', graders: [isYes] })
+    const withValidation = { ...def, validation: 0.2 }
+    expect((await runEval(withValidation))[0].cases).toEqual([])
+    expect((await runEval(withValidation, { split: 'test' }))[0].cases).toEqual([])
+    expect((await runEval(def, { split: 'validation' }))[0].cases).toEqual([])
+    const [validation] = await runEval(withValidation, { split: 'validation', costUsd: 0 })
+    expect(validation).toMatchObject({ costUsd: 0, cases: [{ id: 'b', split: 'validation' }] })
+  })
+
+  it('rejects invalid definitions and run options before invoking the task', async () => {
+    let calls = 0
+    const def = { name: 'bad options', cases: [{ id: 'a', input: 'yes' }], task: () => ++calls, graders: [isYes] }
+    const shares = { holdout: 0.5, validation: 0.5 }
+    expect(() => defineConfig(shares)).toThrow(/less than 1/)
+    expect(() => defineEval({ ...def, ...shares })).toThrow(/less than 1/)
+    await expect(runEval({ ...def, ...shares })).rejects.toThrow(/less than 1/)
+    await expect(runEval(def, { split: 'typo' as never })).rejects.toThrow(/split/)
+    for (const costUsd of [-1, NaN, Infinity]) {
+      await expect(runEval(def, { costUsd })).rejects.toThrow(/costUsd/)
+    }
+    for (const group of [' ', 42 as unknown as string]) {
+      await expect(runEval({ ...def, cases: [{ ...def.cases[0], group }] })).rejects.toThrow(/group/)
+    }
+    expect(calls).toBe(0)
   })
 
   it('flags gate failures', async () => {

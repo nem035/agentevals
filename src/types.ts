@@ -14,6 +14,8 @@
 /** One input with what you expect back. `id` must be stable across runs. */
 export interface Case<Input = unknown, Expected = unknown> {
   id: string
+  /** Assign related cases (e.g. one email thread) to the same split. */
+  group?: string
   input: Input
   expected?: Expected
   tags?: string[]
@@ -59,6 +61,8 @@ export interface EvalOptions {
   trials?: number
   /** Share of cases (by stable hash of id) held out as a test set, e.g. 0.3. */
   holdout?: number
+  /** Share to use for choosing between candidates. Opts into training-only runs by default. */
+  validation?: number
   /** Gate: every case must pass every trial. Default false (scored). */
   gate?: boolean
   /** Per-trial timeout in ms. Default 60_000. */
@@ -117,10 +121,11 @@ export interface TrialRecord {
   durationMs: number
 }
 
-export type Split = 'train' | 'test'
+export type Split = 'train' | 'validation' | 'test'
 
 export interface CaseRecord {
   id: string
+  group?: string
   split: Split
   tags?: string[]
   input: unknown
@@ -130,6 +135,7 @@ export interface CaseRecord {
 
 export interface CaseSummary {
   id: string
+  group?: string
   split: Split
   /** Trials that measured the model. */
   ran: number
@@ -147,8 +153,10 @@ export interface ScoreSummary {
   /** 95% range, counting each case once however many trials it had. */
   low?: number
   high?: number
-  /** Cases that passed some trials and failed others. */
+  /** IDs of development cases that passed some trials and failed others. */
   flaky: string[]
+  /** Includes unnamed validation and test cases. */
+  flakyCount?: number
 }
 
 export interface RunRecord {
@@ -156,9 +164,12 @@ export interface RunRecord {
   eval: string
   variant?: string
   label?: string
+  hypothesis?: string
+  /** Optional user-supplied total for this run, not an inference from elapsed time. */
+  costUsd?: number
   startedAt: string
   durationMs: number
-  options: Required<Pick<EvalOptions, 'trials' | 'gate' | 'timeoutMs' | 'maxBroken'>> & Pick<EvalOptions, 'holdout' | 'minScore'>
+  options: Required<Pick<EvalOptions, 'trials' | 'gate' | 'timeoutMs' | 'maxBroken'>> & Pick<EvalOptions, 'holdout' | 'validation' | 'minScore'>
   cases: CaseRecord[]
 }
 
@@ -168,6 +179,7 @@ export interface RunSummary {
   trials: { total: number; passed: number; failed: number; broken: number; byReason: Partial<Record<BrokenReason, number>> }
   all: ScoreSummary
   train?: ScoreSummary
+  validation?: ScoreSummary
   test?: ScoreSummary
   /** Gate failures, too many broken trials, or a missed minScore. Empty means the run succeeded. */
   problems: string[]

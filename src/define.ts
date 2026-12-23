@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { validateShares } from './split.js'
 import type { Case, Config, EvalDefinition } from './types.js'
 
 /**
@@ -25,13 +26,12 @@ export function defineEval<Input = any, Output = any, Expected = any>(
   if (def.task && def.variants) throw new Error(`defineEval(${def.name}): give \`task\` or \`variants\`, not both`)
   if (def.variants && Object.keys(def.variants).length === 0) throw new Error(`defineEval(${def.name}): \`variants\` is empty`)
   if (!def.graders?.length) throw new Error(`defineEval(${def.name}): add at least one grader`)
-  if (def.holdout !== undefined && !(def.holdout > 0 && def.holdout < 1)) {
-    throw new Error(`defineEval(${def.name}): \`holdout\` must be between 0 and 1, like 0.3`)
-  }
+  validateShares(def.holdout, def.validation, `defineEval(${def.name})`)
   return def
 }
 
 export function defineConfig(config: Config): Config {
+  validateShares(config.holdout, config.validation, 'defineConfig')
   return config
 }
 
@@ -72,6 +72,9 @@ export async function loadCases(cases: readonly Case[] | string, baseDir = proce
   const seen = new Set<string>()
   for (const c of list) {
     if (typeof c.id !== 'string' || !c.id) throw new Error('Every case needs a string `id` that stays the same across runs')
+    if (c.group !== undefined && (typeof c.group !== 'string' || !c.group.trim())) {
+      throw new Error(`Case "${c.id}": \`group\` must be a non-empty string`)
+    }
     if (seen.has(c.id)) throw new Error(`Duplicate case id "${c.id}"`)
     seen.add(c.id)
   }

@@ -43,5 +43,8 @@ describe('checkJudge', () => {
     const result = await checkJudge(run, def)
     expect(result.checked).toBe(1)
     expect(result.flips).toHaveLength(1)
+    run.cases[0].split = 'test'
+    const hidden = await checkJudge(run, def)
+    expect(hidden.flips[0].caseId).toBe('[test]')
   })
 })

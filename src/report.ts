@@ -2,6 +2,7 @@ import pc from 'picocolors'
 import type { BrokenReason, RunRecord, RunSummary, ScoreSummary, TrialRecord } from './types.js'
 import type { Comparison, RunComparison } from './compare.js'
 import type { JudgeFlip } from './regrade.js'
+import type { history } from './history.js'
 
 const pct = (x: number | undefined) => (x === undefined ? '-' : `${Math.round(x * 100)}%`)
 const pts = (s: ScoreSummary) =>
@@ -26,7 +27,8 @@ function scoreLine(s: ScoreSummary): string {
 /** A run's report: score with its range, broken trials, flaky cases, train/test, failures. */
 export function formatRun(run: RunRecord, summary: RunSummary, opts: { maxFailures?: number } = {}): string {
   const out: string[] = ['', ` ${pc.bold(runName(run))}`]
-  const row = (label: string, text: string) => out.push(`   ${pc.dim(label.padEnd(9))}${text}`)
+  const row = (label: string, text: string) => out.push(`   ${pc.dim(label.padEnd(10))} ${text}`)
+  const singleSplit = run.cases.length && run.cases.every((c) => c.split === run.cases[0].split) ? run.cases[0].split : undefined
 
   if (run.options.gate) {
     const failing = run.cases.filter((c) => c.trials.some((t) => t.status === 'fail'))
@@ -40,7 +42,8 @@ export function formatRun(run: RunRecord, summary: RunSummary, opts: { maxFailur
           : pc.green('every case passed every trial'),
     )
   } else {
-    row('Score', scoreLine(summary.all))
+    const label = singleSplit === 'test' ? 'Test' : singleSplit === 'validation' ? 'Validation' : 'Score'
+    row(label, scoreLine(summary.all))
   }
 
   const t = summary.trials
@@ -51,15 +54,19 @@ export function formatRun(run: RunRecord, summary: RunSummary, opts: { maxFailur
     row('Broken', pc.dim('none'))
   }
 
-  if (summary.all.flaky.length) {
+  const flakyCount = summary.all.flakyCount ?? summary.all.flaky.length
+  if (flakyCount) {
     const ids = summary.all.flaky.slice(0, 5).join(', ') + (summary.all.flaky.length > 5 ? ', ...' : '')
-    row('Flaky', `${plural(summary.all.flaky.length, 'case')} passed some trials and failed others: ${ids}`)
+    row('Flaky', `${plural(flakyCount, 'case')} passed some trials and failed others${ids ? `: ${ids}` : ''}`)
   }
 
-  if (summary.train && summary.test) {
-    row('Train', scoreLine(summary.train))
-    row('Test', scoreLine(summary.test))
+  if (!singleSplit) {
+    if (summary.train) row('Train', scoreLine(summary.train))
+    if (summary.validation) row('Validation', scoreLine(summary.validation))
+    if (summary.test) row('Test', scoreLine(summary.test))
   }
+  if (run.hypothesis) row('Hypothesis', run.hypothesis)
+  if (run.costUsd !== undefined) row('Cost', '$' + run.costUsd)
 
   // One line per failing case: how many trials failed, and why (distinct reasons).
   const failing = run.cases
@@ -67,7 +74,8 @@ export function formatRun(run: RunRecord, summary: RunSummary, opts: { maxFailur
     .map((c) => ({ c, failed: c.trials.filter((tr) => tr.status === 'fail') }))
     .filter((f) => f.failed.length)
   const hiddenTest = run.cases.filter((c) => c.split === 'test' && c.trials.some((tr) => tr.status === 'fail')).length
-  if (failing.length || hiddenTest) {
+  const hiddenValidation = run.cases.filter((c) => c.split === 'validation' && c.trials.some((tr) => tr.status === 'fail')).length
+  if (failing.length || hiddenTest || hiddenValidation) {
     out.push(`   ${pc.dim('Failures')}`)
     const max = opts.maxFailures ?? 10
     for (const { c, failed } of failing.slice(0, max)) {
@@ -77,32 +85,40 @@ export function formatRun(run: RunRecord, summary: RunSummary, opts: { maxFailur
       out.push(`     ${pc.red('✕')} ${c.id}${count}  ${pc.dim(reasons.slice(0, 2).join(' | ') + (reasons.length > 2 ? ' | ...' : ''))}`)
     }
     if (failing.length > max) out.push(pc.dim(`     ...and ${failing.length - max} more cases`))
-    if (hiddenTest) out.push(pc.dim(`     ${plural(hiddenTest, 'test case')} failed. Test cases are not shown, so they stay unread.`))
+    if (hiddenValidation) out.push(pc.dim(`     ${plural(hiddenValidation, 'validation case')} failed. Case details hidden.`))
+    if (hiddenTest) out.push(pc.dim(`     ${plural(hiddenTest, 'test case')} failed. Test cases are not shown.`))
   }
 
   for (const p of summary.problems) out.push(`   ${pc.red('✕')} ${p}`)
   return out.join('\n')
 }
 
-function comparisonLines(c: Comparison, aName: string, bName: string): string[] {
+// Round only for display. A tiny probability should never be printed as 0%.
+const pValue = (p: number) => p < 0.0001 ? '<0.01%' : `${Number((p * 100).toPrecision(3))}%`
+const points = (d: number) => {
+  const rounded = Number((d * 100).toFixed(2))
+  return `${rounded > 0 ? '+' : ''}${rounded}`
+}
+
+function comparisonLines(c: Comparison): string[] {
+  const r = c.rates
+  if (!r.cases) return ['   No matching cases with a score in both runs.']
   const lines = [
-    `   Only ${aName} passed ${pc.bold(String(c.onlyA))}   only ${bName} passed ${pc.bold(String(c.onlyB))}   ${pc.dim(
-      `(both passed ${c.bothPassed}, both failed ${c.bothFailed}${c.skipped ? `, ${c.skipped} skipped` : ''})`,
-    )}`,
+    `   ${pct(r.a)} to ${pct(r.b)}  (${points(r.delta!)} percentage points) over ${plural(r.cases, 'paired case')}`,
+    `   ${r.improved} improved, ${r.regressed} regressed, ${r.cases - r.improved - r.regressed} unchanged`,
   ]
-  if (c.disagreements === 0) {
-    lines.push('   The runs agree on every case.')
-    return lines
+  if (r.skipped) lines.push(`   ${r.skipped} skipped: missing, changed or unmeasured cases.`)
+  if (r.low !== undefined && r.high !== undefined) {
+    lines.push(`   Rough 95% interval for the change: ${points(r.low)} to ${points(r.high)} points.`)
   }
-  const gap = c.gap > 0 ? `+${c.gap}` : String(c.gap)
-  lines.push(
-    `   Gap ${gap} from ${plural(c.disagreements, 'disagreement')}. Chance alone gives a gap this big ${pct(c.chance)} of the time.`,
-    c.probablyReal
-      ? `   ${pc.green('Probably a real difference.')}`
-      : c.disagreements < c.needed
-        ? `   ${pc.yellow('Could easily be luck.')} Too few disagreements to ever tell: even ${c.disagreements} of ${c.disagreements} going one way happens by chance. Add cases until at least ${c.needed} disagree.`
-        : `   ${pc.yellow('Could easily be luck.')} Run more trials or add cases before believing it.`,
-  )
+  if (r.clustered) {
+    lines.push('   Related cases share a group. Use independent groups for statistical inference.')
+  } else if (r.repeated) {
+    lines.push("   Compared each case's pass rate, counting each case once.")
+  } else if (c.disagreements) {
+    lines.push(`   Gap ${c.gap > 0 ? '+' : ''}${c.gap} from ${plural(c.disagreements, 'disagreement')}. Two-sided p-value: ${pValue(c.chance)}.`)
+    if (c.disagreements < c.needed) lines.push(`   With fewer than ${c.needed} disagreements even a clean sweep cannot clear the cutoff.`)
+  }
   return lines
 }
 
@@ -119,20 +135,36 @@ function whyFailed(tr: TrialRecord, expected: unknown): string {
 /** Case-by-case comparison of two runs with the luck check. */
 export function formatComparison(cmp: RunComparison): string {
   const out = ['', ` ${pc.bold('Compare')}`, `   A  ${runName(cmp.a)}  ${pc.dim(cmp.a.startedAt)}`, `   B  ${runName(cmp.b)}  ${pc.dim(cmp.b.startedAt)}`, '']
-  out.push(...comparisonLines(cmp.all, 'A', 'B'))
-  if (cmp.train && cmp.test) {
-    const oneLine = (label: string, c: Comparison) =>
-      `   ${pc.dim(label.padEnd(6))}only A ${c.onlyA}, only B ${c.onlyB}` +
-      (c.disagreements ? pc.dim(`  chance ${pct(c.chance)}`) : '')
-    out.push('', oneLine('Train', cmp.train), oneLine('Test', cmp.test))
+  // Don't mix evidence used to pick a prompt with the final measurement.
+  if (cmp.train || cmp.validation || cmp.test) {
+    if (cmp.train) out.push('   Train', ...comparisonLines(cmp.train))
+    if (cmp.validation) out.push('   Validation', ...comparisonLines(cmp.validation))
+    if (cmp.test) out.push('   Test', ...comparisonLines(cmp.test))
+  } else {
+    out.push(...comparisonLines(cmp.all))
   }
-  // Name the cases that changed, so you can read them. Test cases stay unnamed.
-  const visible = cmp.train ?? cmp.all
-  const named = (ids: string[], who: string) =>
-    ids.length ? [`   ${pc.dim(`Only ${who} passed`)} ${ids.slice(0, 8).join(', ')}${ids.length > 8 ? `, ...${ids.length - 8} more` : ''}`] : []
-  const changed = [...named(visible.onlyAIds, 'A'), ...named(visible.onlyBIds, 'B')]
-  if (changed.length) out.push('', ...changed)
+  const { improvedIds, regressedIds } = cmp.all.rates
+  for (const [label, ids] of [['Improved', improvedIds], ['Regressed', regressedIds]] as const) {
+    if (ids.length) out.push(`   ${label}: ${ids.slice(0, 8).join(', ')}${ids.length > 8 ? `, ...${ids.length - 8} more` : ''}`)
+  }
   return out.join('\n')
+}
+
+export function formatHistory(rows: ReturnType<typeof history>): string {
+  return rows.map((r) => {
+    const line = [r.startedAt, runName(r), r.split, `${pct(r.score)} over ${r.cases}`]
+    if (r.broken) line.push(`${r.broken} broken`)
+    if (r.meanTrialMs !== undefined) line.push(`${Math.round(r.meanTrialMs)}ms/trial`)
+    if (r.costUsd !== undefined) line.push(`$${r.costUsd}`)
+    if (r.hypothesis) line.push(r.hypothesis)
+    if (r.change) {
+      const c = r.change
+      line.push(c.delta === undefined ? 'no comparable cases' :
+        `vs ${r.previous}: ${points(c.delta)} points on ${c.cases} paired, ${c.improved} improved, ${c.regressed} regressed, ${c.skipped} skipped`)
+      if (r.split === 'test') line.push('If these results guide another change, use fresh test cases.')
+    }
+    return line.join('  ')
+  }).join('\n')
 }
 
 export function formatJudgeCheck(result: { checked: number; flips: JudgeFlip[] }): string {

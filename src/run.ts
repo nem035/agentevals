@@ -14,16 +14,20 @@ import type {
 } from './types.js'
 import { loadCases, ModelFailure } from './define.js'
 import { normalizeOutput, wasCutOff } from './output.js'
-import { splitOf } from './split.js'
+import { splitOf, validateShares } from './split.js'
 
 export interface RunOptions {
   /** Name this run, e.g. "new-prompt", to find it later in `compare`. */
   label?: string
+  /** What you expect this change to do, recorded with each variant. */
+  hypothesis?: string
+  /** Total cost in USD for one variant's entire run, including all trials. */
+  costUsd?: number
   /** Overrides the eval's trials. */
   trials?: number
   /** Trials running at once across all cases. Default 5. */
   concurrency?: number
-  /** Run only one split. Default "all". */
+  /** Defaults to "train" when validation is configured, otherwise "all". */
   split?: Split | 'all'
   /** Keep only matching cases. */
   filter?: (testCase: Case) => boolean
@@ -41,15 +45,23 @@ class TrialTimeout extends Error {}
 
 /** Run an eval and return one run record per variant (one when the eval has a single task). */
 export async function runEval(def: EvalDefinition, opts: RunOptions = {}): Promise<RunRecord[]> {
+  validateShares(def.holdout, def.validation, `runEval(${def.name})`)
+  if (opts.costUsd !== undefined && (!Number.isFinite(opts.costUsd) || opts.costUsd < 0)) {
+    throw new Error('runEval: `costUsd` must be a finite, non-negative number')
+  }
+  const defaultSplit = def.validation === undefined ? 'all' : 'train'
+  const which = opts.split === undefined ? defaultSplit : opts.split
+  if (!['all', 'train', 'validation', 'test'].includes(which)) {
+    throw new Error('runEval: `split` must be "train", "validation", "test" or "all"')
+  }
   const allCases = await loadCases(def.cases, opts.baseDir)
   const trials = opts.trials ?? def.trials ?? opts.defaults?.trials ?? 1
   const timeoutMs = def.timeoutMs ?? opts.defaults?.timeoutMs ?? 60_000
   const maxBroken = def.maxBroken ?? opts.defaults?.maxBroken ?? 0.05
   const judgeModel = def.judgeModel ?? opts.judgeModel
-  const which = opts.split ?? 'all'
 
   const cases = allCases
-    .map((c) => ({ c, split: splitOf(c.id, def.holdout) }))
+    .map((c) => ({ c, split: splitOf(c.group ?? c.id, def.holdout, def.validation) }))
     .filter(({ c, split }) => (which === 'all' || split === which) && (!opts.filter || opts.filter(c)))
 
   const variants: [string | undefined, Task][] = def.variants
@@ -62,7 +74,15 @@ export async function runEval(def: EvalDefinition, opts: RunOptions = {}): Promi
   const records = variants.map(([variant]) => ({
     variant,
     cases: cases.map(
-      ({ c, split }): CaseRecord => ({ id: c.id, split, tags: c.tags, input: c.input, expected: c.expected, trials: [] }),
+      ({ c, split }): CaseRecord => ({
+        id: c.id,
+        ...(c.group !== undefined && { group: c.group }),
+        split,
+        tags: c.tags,
+        input: c.input,
+        expected: c.expected,
+        trials: [],
+      }),
     ),
   }))
 
@@ -86,9 +106,19 @@ export async function runEval(def: EvalDefinition, opts: RunOptions = {}): Promi
     eval: def.name,
     variant,
     label: opts.label,
+    ...(opts.hypothesis !== undefined && { hypothesis: opts.hypothesis }),
+    ...(opts.costUsd !== undefined && { costUsd: opts.costUsd }),
     startedAt,
     durationMs,
-    options: { trials, gate: def.gate ?? false, timeoutMs, maxBroken, holdout: def.holdout, minScore: def.minScore },
+    options: {
+      trials,
+      gate: def.gate ?? false,
+      timeoutMs,
+      maxBroken,
+      holdout: def.holdout,
+      ...(def.validation !== undefined && { validation: def.validation }),
+      minScore: def.minScore,
+    },
     cases: cases.map((c) => ({ ...c, trials: c.trials.sort((a, b) => a.trial - b.trial) })),
   }))
 }
