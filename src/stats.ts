@@ -24,19 +24,39 @@ export interface LuckCheck {
  */
 export function luckCheck(onlyA: number, onlyB: number, cutoff = 0.05): LuckCheck {
   if (!(cutoff > 0 && cutoff < 1)) throw new RangeError(`cutoff must be between 0 and 1, got ${cutoff}`)
-  const n = onlyA + onlyB
-  const gap = Math.abs(onlyA - onlyB)
-  let chanceOfSplit = 0.5 ** n // chance that k = 0 tosses favor B
-  let total = 0
-  for (let k = 0; k <= n; k++) {
-    if (Math.abs(n - 2 * k) >= gap) total += chanceOfSplit
-    chanceOfSplit = (chanceOfSplit * (n - k)) / (k + 1)
+  if (!Number.isSafeInteger(onlyA) || !Number.isSafeInteger(onlyB) || onlyA < 0 || onlyB < 0) {
+    throw new RangeError('onlyA and onlyB must be non-negative safe integers')
   }
-  const chance = n === 0 ? 1 : Math.min(1, total)
+  const n = onlyA + onlyB
+  if (!Number.isSafeInteger(n)) throw new RangeError('Total disagreements must be a safe integer')
+  const chance = twoSidedChance(n, Math.min(onlyA, onlyB))
   // A clean sweep of k disagreements happens by chance 2 * 0.5^k of the time (either side),
   // so the fewest that can pass is the smallest k with 2^(1-k) < cutoff.
   const needed = Math.floor(1 - Math.log2(cutoff)) + 1
   return { onlyA, onlyB, disagreements: n, gap: onlyB - onlyA, chance, probablyReal: chance < cutoff, needed }
+}
+
+function twoSidedChance(n: number, smaller: number): number {
+  const middle = Math.floor(n / 2)
+  if (smaller === middle) return 1 // a tie, or as close to a tie as an odd count allows
+  if (smaller === 0) return 2 ** (1 - n)
+
+  // Starting at P(0) = 2^-n loses the entire distribution at n >= 1075.
+  // Instead give the middle split weight 1 and walk down to 0. By symmetry
+  // the two-sided probability is the lower tail divided by half the mass.
+  let weight = 1
+  let halfMass = n % 2 === 0 ? 0.5 : 1 // share a single central split between the two halves
+  let tail = 0
+  for (let k = middle; k > 0; k--) {
+    weight *= k / (n - k + 1) // P(k - 1) / P(k)
+    if (weight === 0) break
+    halfMass += weight
+    if (k - 1 <= smaller) {
+      if (tail + weight === tail) break
+      tail += weight
+    }
+  }
+  return tail / halfMass
 }
 
 export interface ScoreRange {
